@@ -1,0 +1,392 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { soundEngine } from "../audio/soundEngine";
+import { StaffCard } from "../components/MusicNotation";
+import { MOLE_LEVELS } from "../data/musicTheory";
+import type { StaffNote } from "../types/music";
+
+interface MoleGameProps {
+  clearedMap: Record<number, { bestScore: number; clears: number }>;
+  onAddStars: (n: number) => void;
+  onRecordClear: (level: number, score: number) => void;
+  onBurst: (el: HTMLElement | null) => void;
+}
+
+interface HoleState {
+  name: string;
+  up: boolean;
+  bonked: boolean;
+  wrong: boolean;
+}
+
+const EMPTY_HOLES: HoleState[] = Array.from({ length: 9 }, () => ({
+  name: "",
+  up: false,
+  bonked: false,
+  wrong: false
+}));
+
+const CATCH_PRAISES = [
+  "잡았다! 정답이에요 ★",
+  "딩동댕! 잘 봤어요 ♪",
+  "정확해요! 다음 음도 가볼까요?"
+];
+
+export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: MoleGameProps) {
+  const [levelNum, setLevelNum] = useState(1);
+  const [running, setRunning] = useState(false);
+  const [score, setScore] = useState(0);
+  const [caught, setCaught] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [target, setTarget] = useState<StaffNote>(() => MOLE_LEVELS[0].pool[0]);
+  const [revealName, setRevealName] = useState<string | null>(null);
+  const [holes, setHoles] = useState<HoleState[]>(EMPTY_HOLES);
+  const [msg, setMsg] = useState(
+    `레벨 1 · ${MOLE_LEVELS[0].desc} · ${MOLE_LEVELS[0].goal}마리 잡으면 성공!`
+  );
+  const [showNextBtn, setShowNextBtn] = useState(false);
+
+  const runningRef = useRef(false);
+  const lockedRef = useRef(false);
+  const lastNameRef = useRef<string | null>(null);
+  const targetRef = useRef<StaffNote>(MOLE_LEVELS[0].pool[0]);
+  const scoreRef = useRef(0);
+  const caughtRef = useRef(0);
+  const comboRef = useRef(0);
+  const levelRef = useRef(1);
+  const timersRef = useRef<number[]>([]);
+
+  const skyRef = useRef<HTMLDivElement | null>(null);
+
+  const clearAllTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      runningRef.current = false;
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  const pickTarget = useCallback((lvNum: number): StaffNote => {
+    const lv = MOLE_LEVELS[lvNum - 1];
+    let note = lv.pool[0];
+    let guard = 0;
+    do {
+      note = lv.pool[Math.floor(Math.random() * lv.pool.length)];
+      guard++;
+    } while (note.name === lastNameRef.current && lv.pool.length > 1 && guard < 20);
+    lastNameRef.current = note.name;
+    targetRef.current = note;
+    setTarget(note);
+    setRevealName(null);
+    return note;
+  }, []);
+
+  const stopGame = useCallback(
+    (pausedText?: string) => {
+      runningRef.current = false;
+      lockedRef.current = false;
+      clearAllTimers();
+      setRunning(false);
+      setHoles(EMPTY_HOLES);
+      if (pausedText) setMsg(pausedText);
+    },
+    [clearAllTimers]
+  );
+
+  const spawnMoles = useCallback(
+    (lvNum: number) => {
+      if (!runningRef.current) return;
+      const lv = MOLE_LEVELS[lvNum - 1];
+      lockedRef.current = false;
+      const note = pickTarget(lvNum);
+
+      const distinctNames: string[] = [];
+      for (const item of lv.pool) {
+        if (!distinctNames.includes(item.name)) distinctNames.push(item.name);
+      }
+      const labels = [note.name];
+      const others = distinctNames.filter((n) => n !== note.name);
+      while (labels.length < Math.min(lv.moles, distinctNames.length) && others.length > 0) {
+        const pickIdx = Math.floor(Math.random() * others.length);
+        labels.push(others.splice(pickIdx, 1)[0]);
+      }
+
+      const spots = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+      const initial = EMPTY_HOLES.map(() => ({ name: "", up: false, bonked: false, wrong: false }));
+      labels.forEach((name, idx) => {
+        const spot = spots[idx];
+        initial[spot] = { name, up: false, bonked: false, wrong: false };
+      });
+      setHoles(initial);
+
+      labels.forEach((name, idx) => {
+        const spot = spots[idx];
+        schedule(() => {
+          if (!runningRef.current) return;
+          setHoles((prev) =>
+            prev.map((h, i) => (i === spot && h.name === name ? { ...h, up: true } : h))
+          );
+        }, 65 * idx);
+      });
+
+      setMsg("악보를 보고 같은 계이름 두더지를 잡아요!");
+
+      schedule(() => {
+        if (!runningRef.current || lockedRef.current) return;
+        setRevealName(note.name);
+        setHoles(EMPTY_HOLES);
+        comboRef.current = 0;
+        setCombo(0);
+        setMsg(`두더지가 숨었어요! 방금 음은 '${note.name}'였어요.`);
+        schedule(() => spawnMoles(lvNum), 760);
+      }, lv.showMs);
+    },
+    [pickTarget, schedule]
+  );
+
+  const selectLevel = useCallback(
+    (n: number) => {
+      stopGame();
+      levelRef.current = n;
+      setLevelNum(n);
+      scoreRef.current = 0;
+      caughtRef.current = 0;
+      comboRef.current = 0;
+      lastNameRef.current = null;
+      setScore(0);
+      setCaught(0);
+      setCombo(0);
+      setShowNextBtn(false);
+      pickTarget(n);
+      const lv = MOLE_LEVELS[n - 1];
+      setMsg(`레벨 ${n} · ${lv.desc} · ${lv.goal}마리 잡으면 성공!`);
+    },
+    [pickTarget, stopGame]
+  );
+
+  const handleStartToggle = () => {
+    soundEngine.ensureAudio();
+    if (runningRef.current) {
+      stopGame("잠깐 쉬어요. 준비되면 다시 시작해요!");
+      return;
+    }
+    scoreRef.current = 0;
+    caughtRef.current = 0;
+    comboRef.current = 0;
+    lastNameRef.current = null;
+    setScore(0);
+    setCaught(0);
+    setCombo(0);
+    setShowNextBtn(false);
+    runningRef.current = true;
+    setRunning(true);
+    spawnMoles(levelRef.current);
+    skyRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  const handleTapMole = (idx: number, el: HTMLButtonElement | null) => {
+    soundEngine.ensureAudio();
+    const hole = holes[idx];
+    if (!runningRef.current || lockedRef.current || !hole.up) return;
+
+    const currentTarget = targetRef.current;
+    const lv = MOLE_LEVELS[levelRef.current - 1];
+
+    if (hole.name === currentTarget.name) {
+      lockedRef.current = true;
+      clearAllTimers();
+      setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, bonked: true } : h)));
+      setRevealName(currentTarget.name);
+
+      const nextCombo = comboRef.current + 1;
+      const nextCaught = caughtRef.current + 1;
+      const nextScore = scoreRef.current + 100 + (nextCombo - 1) * 10;
+
+      comboRef.current = nextCombo;
+      caughtRef.current = nextCaught;
+      scoreRef.current = nextScore;
+      setCombo(nextCombo);
+      setCaught(nextCaught);
+      setScore(nextScore);
+
+      soundEngine.playMidi(currentTarget.midi, 0, 1.25, 0.52);
+      onBurst(el);
+
+      if (nextCaught >= lv.goal) {
+        runningRef.current = false;
+        setRunning(false);
+        onAddStars(3);
+        onRecordClear(lv.level, nextScore);
+        soundEngine.playFanfare();
+        if (lv.level < MOLE_LEVELS.length) {
+          setShowNextBtn(true);
+          setMsg(`레벨 ${lv.level} 성공! 별 3개를 받았어요 ★`);
+        } else {
+          setShowNextBtn(false);
+          setMsg("레벨 12까지 모두 성공! 계이름 박사예요 ★★★");
+        }
+        schedule(() => setHoles(EMPTY_HOLES), 900);
+      } else {
+        setMsg(CATCH_PRAISES[nextCaught % CATCH_PRAISES.length]);
+        schedule(() => {
+          setHoles(EMPTY_HOLES);
+          spawnMoles(levelRef.current);
+        }, 680);
+      }
+    } else {
+      comboRef.current = 0;
+      const nextScore = Math.max(0, scoreRef.current - 20);
+      scoreRef.current = nextScore;
+      setCombo(0);
+      setScore(nextScore);
+      soundEngine.playWrong();
+      setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, wrong: true } : h)));
+      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${currentTarget.name}' 자리를 봐요!`);
+      schedule(() => {
+        setHoles((prev) =>
+          prev.map((h, i) => (i === idx ? { name: "", up: false, bonked: false, wrong: false } : h))
+        );
+      }, 380);
+    }
+  };
+
+  const lv = MOLE_LEVELS[levelNum - 1];
+  const pct = Math.min(100, Math.round((caught / lv.goal) * 100));
+
+  return (
+    <div className="panel on">
+      <div className="row spread">
+        <div>
+          <h2>두더지 계이름 잡기</h2>
+          <p className="lead" style={{ margin: 0 }}>
+            악보 음의 계이름을 들고 있는 두더지를 톡 잡아보세요! (높은음·낮은음 12단계)
+          </p>
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              soundEngine.ensureAudio();
+              soundEngine.playMidi(target.midi, 0, 1.3, 0.52);
+            }}
+          >
+            🔊 소리 힌트
+          </button>
+          <button type="button" className="big-btn" onClick={handleStartToggle}>
+            {running ? "■ 그만하기" : "▶ 시작하기"}
+          </button>
+        </div>
+      </div>
+
+      <div className="level-grid" role="group" aria-label="레벨 고르기">
+        {MOLE_LEVELS.map((item) => {
+          const cleared = Boolean(clearedMap[item.level]);
+          return (
+            <button
+              key={item.level}
+              type="button"
+              className={`level-btn${levelNum === item.level ? " active" : ""}${cleared ? " cleared" : ""}`}
+              aria-label={`레벨 ${item.level} ${item.desc}`}
+              onClick={() => selectLevel(item.level)}
+            >
+              <span className="lv">{item.level}</span>
+              <span className="lvsub">{cleared ? "★ 성공" : item.badge}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mole-sky" ref={skyRef}>
+        <div className="mole-hud">
+          <span className="score-chip">
+            점수<b>{score}</b>
+          </span>
+          <div className="goal-wrap">
+            <div className="goal-label">
+              레벨 {levelNum} 목표 {caught} / {lv.goal}
+            </div>
+            <div className="goal-bar">
+              <i style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+          <span className="score-chip">
+            연속<b>{combo}</b>
+          </span>
+        </div>
+
+        <StaffCard
+          note={target}
+          askText="이 음의 계이름을 잡아라!"
+          revealName={revealName}
+        />
+
+        <div className="field">
+          {holes.map((hole, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={[
+                "hole",
+                hole.up ? "up" : "",
+                hole.bonked ? "bonked" : "",
+                hole.wrong ? "wrong" : ""
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-label={hole.up ? `${hole.name} 두더지` : "두더지 구멍"}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                handleTapMole(idx, e.currentTarget);
+              }}
+            >
+              <span className="mole">
+                <span className="sign">{hole.name}</span>
+                <span className="mole-head">
+                  <span className="mole-face">
+                    <span className="eye l" />
+                    <span className="eye r" />
+                    <span className="nose" />
+                    <span className="tooth" />
+                  </span>
+                </span>
+                <span className="mole-paws">
+                  <i />
+                  <i />
+                </span>
+              </span>
+              <span className="mound" />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p className="msg" aria-live="polite">
+        {msg}
+      </p>
+
+      {showNextBtn && levelNum < MOLE_LEVELS.length && (
+        <div className="row" style={{ justifyContent: "center" }}>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => selectLevel(levelNum + 1)}
+          >
+            레벨 {levelNum + 1}로 ▶
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
