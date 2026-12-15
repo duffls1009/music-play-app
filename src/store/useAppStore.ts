@@ -9,7 +9,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   timbre: "piano",
   showKeyLabels: true,
   shootFireMode: "smart",
-  theme: "auto"
+  theme: "auto",
+  bgmEnabled: true,
+  bgmVolume: 0.45
 };
 
 export function createInitialProgress(): AppProgress {

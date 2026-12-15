@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { drawSymbolCanvas, SymbolSvg } from "../components/MusicNotation";
 import { getSymbolMeta, NOTE_SYMBOLS, SHOOT_STAGES } from "../data/musicTheory";
@@ -425,6 +426,7 @@ export function NoteShooterGame({
       if (s.hearts <= 0) {
         s.finishing = "over";
         s.finishAt = now + 780;
+        bgmPlayer.stop();
       }
     };
 
@@ -559,6 +561,7 @@ export function NoteShooterGame({
       if (s.hits >= st.goal && !s.finishing) {
         s.finishing = "clear";
         s.finishAt = now + 820;
+        bgmPlayer.stop();
         explode(s.shipX, s.h - 165, "#ffd34d", 26);
       }
     };
@@ -982,8 +985,17 @@ export function NoteShooterGame({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resizeCanvas);
+      bgmPlayer.stop();
     };
   }, [fireBullets, onAddStars, onRecordResult, resizeCanvas, syncHud]);
+
+  useEffect(() => {
+    if (hud.running && !hud.paused && !stateRef.current.finishing) {
+      bgmPlayer.play("shoot");
+    } else {
+      bgmPlayer.stop();
+    }
+  }, [hud.paused, hud.running]);
 
   const currentStage = SHOOT_STAGES[stageNum - 1];
   const currentAmmoMeta = getSymbolMeta(ammo);

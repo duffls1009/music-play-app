@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bgmPlayer } from "./audio/bgmPlayer";
 import { soundEngine } from "./audio/soundEngine";
 import { FxLayer, useStageFx } from "./components/FxLayer";
 import { PianoKeyboard } from "./components/PianoKeyboard";
@@ -67,14 +68,36 @@ export function App() {
 
   const { stageRef, items: fxItems, spawnFloatNote, spawnBurst } = useStageFx();
 
-  // Sync audio settings
+  // Sync audio & BGM settings
   useEffect(() => {
     soundEngine.configure({
       muted: progress.settings.muted,
       volume: progress.settings.volume,
       timbre: progress.settings.timbre
     });
-  }, [progress.settings.muted, progress.settings.timbre, progress.settings.volume]);
+    bgmPlayer.configure({
+      enabled: progress.settings.bgmEnabled,
+      volume: progress.settings.bgmVolume,
+      muted: progress.settings.muted
+    });
+  }, [
+    progress.settings.bgmEnabled,
+    progress.settings.bgmVolume,
+    progress.settings.muted,
+    progress.settings.timbre,
+    progress.settings.volume
+  ]);
+
+  // Ensure BGM stays silent in pitch-learning / free piano modes
+  useEffect(() => {
+    if (mode === "ear" || mode === "song" || mode === "free") {
+      bgmPlayer.stop();
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    return () => bgmPlayer.stop();
+  }, []);
 
   // Sync theme attribute on <html>
   useEffect(() => {
@@ -200,6 +223,18 @@ export function App() {
             }}
           >
             {progress.settings.muted ? "🔇 음소거" : "🔊 소리 켜짐"}
+          </button>
+
+          <button
+            type="button"
+            className="icon-pill"
+            aria-label={progress.settings.bgmEnabled ? "배경음악 끄기" : "배경음악 켜기"}
+            onClick={() => {
+              soundEngine.ensureAudio();
+              updateSettings({ bgmEnabled: !progress.settings.bgmEnabled });
+            }}
+          >
+            {progress.settings.bgmEnabled ? "🎶 배경음악 켜짐" : "🎶 배경음악 꺼짐"}
           </button>
 
           <button

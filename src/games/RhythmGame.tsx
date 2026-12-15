@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { SymbolSvg } from "../components/MusicNotation";
 import { getSymbolMeta, WHITE_NOTES } from "../data/musicTheory";
@@ -239,8 +240,29 @@ export function RhythmGame({
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       stopCatch(false);
+      bgmPlayer.stop();
     };
   }, [stopCatch]);
+
+  useEffect(() => {
+    if (subTab === "catch") {
+      if (running) {
+        if (catchMode === "challenge") {
+          bgmPlayer.play("rhythm");
+        } else {
+          bgmPlayer.play("rhythmBeat", Math.min(96, MELODY_SONGS[melodyIdx].bpm));
+        }
+      } else {
+        bgmPlayer.stop();
+      }
+    } else {
+      if (!qDone) {
+        bgmPlayer.play("rhythm", 104);
+      } else {
+        bgmPlayer.stop();
+      }
+    }
+  }, [catchMode, melodyIdx, qDone, running, subTab]);
 
   const finishCatch = useCallback(() => {
     const eng = engineRef.current;
@@ -482,6 +504,7 @@ export function RhythmGame({
   // Beat Quiz handlers
   const restartQuiz = () => {
     soundEngine.ensureAudio();
+    bgmPlayer.play("rhythm", 104);
     setQuestions(buildBeatQuestions());
     setQIdx(0);
     setQScore(0);
@@ -493,6 +516,7 @@ export function RhythmGame({
   const handleQuizChoice = (choice: string) => {
     if (qAnswered !== null || qDone) return;
     soundEngine.ensureAudio();
+    bgmPlayer.play("rhythm", 104);
     const q = questions[qIdx];
     setQAnswered(choice);
     const correct = choice === q.answerLabel;

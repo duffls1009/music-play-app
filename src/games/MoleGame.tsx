@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { StaffCard } from "../components/MusicNotation";
 import { MOLE_LEVELS } from "../data/musicTheory";
@@ -71,9 +72,18 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
   }, []);
 
   useEffect(() => {
+    if (running) {
+      bgmPlayer.play("mole");
+    } else {
+      bgmPlayer.stop();
+    }
+  }, [running]);
+
+  useEffect(() => {
     return () => {
       runningRef.current = false;
       clearAllTimers();
+      bgmPlayer.stop();
     };
   }, [clearAllTimers]);
 
@@ -279,6 +289,7 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
             className="ghost-btn"
             onClick={() => {
               soundEngine.ensureAudio();
+              bgmPlayer.duck(0.9);
               soundEngine.playMidi(target.midi, 0, 1.3, 0.52);
             }}
           >

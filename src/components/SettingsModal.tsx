@@ -121,6 +121,46 @@ export function SettingsModal({
               ))}
             </div>
           </div>
+
+          <div className="setting-row">
+            <span>배경음악 (BGM)</span>
+            <div className="seg">
+              <button
+                type="button"
+                className={settings.bgmEnabled ? "active" : ""}
+                onClick={() => onUpdateSettings({ bgmEnabled: true })}
+              >
+                켜기
+              </button>
+              <button
+                type="button"
+                className={!settings.bgmEnabled ? "active" : ""}
+                onClick={() => onUpdateSettings({ bgmEnabled: false })}
+              >
+                끄기
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <span>
+              배경음악 크기 ({settings.bgmEnabled ? Math.round(settings.bgmVolume * 100) : 0}%)
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={settings.bgmEnabled ? Math.round(settings.bgmVolume * 100) : 0}
+              onChange={(e) => {
+                const v = Number(e.target.value) / 100;
+                onUpdateSettings({ bgmVolume: v, bgmEnabled: v > 0 });
+              }}
+              aria-label="배경음악 크기"
+            />
+          </div>
+          <p style={{ margin: "6px 0 0", fontSize: 12.5, color: "var(--sub)", lineHeight: 1.45 }}>
+            두더지 잡기·슈팅·리듬 게임 중 경쾌한 배경음악이 재생되며, 소리 맞히기·동요·자유 연주에서는 자동으로 꺼집니다.
+          </p>
         </div>
 
         <div className="settings-section">

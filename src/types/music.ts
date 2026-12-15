@@ -10,6 +10,8 @@ export type ShootLabelMode = "name" | "beat" | "hidden";
 
 export type ThemeMode = "auto" | "light" | "dark";
 
+export type BgmTrack = "mole" | "shoot" | "rhythm" | "rhythmBeat";
+
 export type NoteSymbolId =
   | "whole"
   | "dottedHalf"
@@ -110,6 +112,8 @@ export interface AppSettings {
   showKeyLabels: boolean;
   shootFireMode: ShootFireMode;
   theme: ThemeMode;
+  bgmEnabled: boolean;
+  bgmVolume: number;
 }
 
 export interface AppProgress {

@@ -45,6 +45,11 @@ class SoundEngine {
     return true;
   }
 
+  public getBgmTarget(): { ctx: AudioContext; destination: AudioNode } | null {
+    if (!this.ensureAudio() || !this.ctx || !this.compressor) return null;
+    return { ctx: this.ctx, destination: this.compressor };
+  }
+
   public midiToFreq(midi: number): number {
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
