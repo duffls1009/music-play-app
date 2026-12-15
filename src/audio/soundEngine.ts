@@ -1,5 +1,5 @@
 import { WHITE_NOTES } from "../data/musicTheory";
-import type { InstrumentTimbre } from "../types/music";
+import type { InstrumentTimbre, NoteSymbolId } from "../types/music";
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -48,6 +48,11 @@ class SoundEngine {
   public getBgmTarget(): { ctx: AudioContext; destination: AudioNode } | null {
     if (!this.ensureAudio() || !this.ctx || !this.compressor) return null;
     return { ctx: this.ctx, destination: this.compressor };
+  }
+
+  public getCurrentTime(): number {
+    this.ensureAudio();
+    return this.ctx?.currentTime ?? 0;
   }
 
   public midiToFreq(midi: number): number {
@@ -192,9 +197,9 @@ class SoundEngine {
     osc.stop(t + 0.1);
   }
 
-  public playMetronome(accent: boolean) {
+  public playMetronome(accent: boolean, when = 0) {
     if (this.muted || !this.ensureAudio() || !this.ctx || !this.compressor) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + Math.max(0, when);
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = "triangle";
@@ -206,6 +211,67 @@ class SoundEngine {
     g.connect(this.compressor);
     osc.start(t);
     osc.stop(t + 0.06);
+  }
+
+  public playRhythmTap(symbol: NoteSymbolId) {
+    if (symbol === "sixteenth") {
+      this.playTone(783.99, 0, 0.2, 0.42, "marimba");
+    } else if (symbol === "eighth") {
+      this.playTone(659.25, 0, 0.28, 0.45, "marimba");
+    } else {
+      this.playTone(523.25, 0, 0.38, 0.48, "marimba");
+    }
+  }
+
+  public startHoldTone(symbol: NoteSymbolId): () => void {
+    if (this.muted || !this.ensureAudio() || !this.ctx || !this.compressor) {
+      return () => {};
+    }
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.28, t + 0.018);
+    gain.connect(this.compressor);
+
+    const freqs = symbol === "whole" ? [523.25, 659.25, 783.99] : [523.25, 783.99];
+    const oscs = freqs.map((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(f, t);
+      const pg = ctx.createGain();
+      pg.gain.value = idx === 0 ? 1 : 0.5;
+      osc.connect(pg);
+      pg.connect(gain);
+      osc.start(t);
+      return osc;
+    });
+
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      for (const osc of oscs) {
+        try {
+          osc.stop(now + 0.08);
+        } catch {
+          // ignore already stopped
+        }
+      }
+    };
+  }
+
+  public playRestSuccess() {
+    this.playTone(1046.5, 0, 0.16, 0.14, "marimba");
+    this.playTone(1318.5, 0.045, 0.18, 0.12, "marimba");
+  }
+
+  public playRestFail() {
+    this.playTone(155.56, 0, 0.24, 0.2, "piano");
   }
 }
 

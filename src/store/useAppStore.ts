@@ -25,7 +25,8 @@ export function createInitialProgress(): AppProgress {
       challengeScore: 0,
       challengeCombo: 0,
       melodyClears: {},
-      beatQuizBest: 0
+      beatQuizBest: 0,
+      stageClears: {}
     },
     settings: { ...DEFAULT_SETTINGS }
   };
@@ -51,7 +52,8 @@ function loadProgress(): AppProgress {
         challengeScore: parsed.rhythmBest?.challengeScore ?? 0,
         challengeCombo: parsed.rhythmBest?.challengeCombo ?? 0,
         melodyClears: parsed.rhythmBest?.melodyClears ?? {},
-        beatQuizBest: parsed.rhythmBest?.beatQuizBest ?? 0
+        beatQuizBest: parsed.rhythmBest?.beatQuizBest ?? 0,
+        stageClears: parsed.rhythmBest?.stageClears ?? {}
       },
       settings: {
         ...DEFAULT_SETTINGS,
@@ -168,6 +170,31 @@ export function useAppStore() {
     }));
   }, []);
 
+  const recordRhythmStage = useCallback(
+    (stage: number, score: number, accuracy: number, combo: number) => {
+      setProgress((prev) => {
+        const prevMap = prev.rhythmBest.stageClears ?? {};
+        const existing = prevMap[stage];
+        return {
+          ...prev,
+          rhythmBest: {
+            ...prev.rhythmBest,
+            challengeScore: Math.max(prev.rhythmBest.challengeScore, score),
+            challengeCombo: Math.max(prev.rhythmBest.challengeCombo, combo),
+            stageClears: {
+              ...prevMap,
+              [stage]: {
+                bestScore: Math.max(existing?.bestScore ?? 0, score),
+                bestAccuracy: Math.max(existing?.bestAccuracy ?? 0, accuracy)
+              }
+            }
+          }
+        };
+      });
+    },
+    []
+  );
+
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setProgress((prev) => ({
       ...prev,
@@ -195,6 +222,7 @@ export function useAppStore() {
     recordRhythmChallenge,
     recordRhythmMelodyClear,
     recordBeatQuizBest,
+    recordRhythmStage,
     updateSettings,
     resetProgress
   };

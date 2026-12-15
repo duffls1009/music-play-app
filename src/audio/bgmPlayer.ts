@@ -205,6 +205,20 @@ class BgmPlayer {
     }
   }
 
+  public playSynced(track: BgmTrack, bpm: number, startAudioTime: number) {
+    this.desiredTrack = track;
+    this.desiredBpmOverride = bpm;
+    this.step = 0;
+
+    if (!this.shouldBeAudible()) {
+      this.pauseLoop();
+      return;
+    }
+    if (typeof document !== "undefined" && document.hidden) return;
+
+    this.startLoop(startAudioTime);
+  }
+
   public stop() {
     this.desiredTrack = null;
     this.desiredBpmOverride = undefined;
@@ -224,7 +238,7 @@ class BgmPlayer {
     }, Math.round(durationSec * 1000) + 20);
   }
 
-  private startLoop() {
+  private startLoop(syncStartTime?: number) {
     const target = this.ensureTarget();
     if (!target || !this.desiredTrack) return;
     const { ctx, gain } = target;
@@ -235,7 +249,10 @@ class BgmPlayer {
     }
 
     this.isPlaying = true;
-    this.nextNoteTime = ctx.currentTime + 0.04;
+    this.nextNoteTime =
+      typeof syncStartTime === "number"
+        ? Math.max(ctx.currentTime + 0.005, syncStartTime)
+        : ctx.currentTime + 0.04;
     gain.gain.setTargetAtTime(this.targetGainValue(ctx), ctx.currentTime, 0.06);
 
     this.scheduleAhead(ctx, gain);

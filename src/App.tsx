@@ -23,7 +23,7 @@ const MODES: Array<{ id: GameMode; ico: string; name: string; desc: string }> = 
   { id: "shoot", ico: "➤", name: "음표·쉼표 슈팅", desc: "같은 기호 발사해서 맞히기" },
   { id: "ear", ico: "♫", name: "소리 맞히기", desc: "귀로 듣고 건반 찾기" },
   { id: "song", ico: "♪", name: "동요 따라 치기", desc: "9곡 박자 맞춰 연주" },
-  { id: "rhythm", ico: "★", name: "리듬 & 박자", desc: "별 잡기 · 박자 퀴즈" },
+  { id: "rhythm", ico: "★", name: "리듬 & 박자", desc: "음표·쉼표 박자 트레이닝" },
   { id: "free", ico: "♬", name: "자유 연주", desc: "음색·메트로놈·녹음" }
 ];
 
@@ -41,9 +41,8 @@ export function App() {
     recordShootResult,
     recordEarBest,
     recordSongClear,
-    recordRhythmChallenge,
-    recordRhythmMelodyClear,
     recordBeatQuizBest,
+    recordRhythmStage,
     updateSettings,
     resetProgress
   } = useAppStore();
@@ -325,8 +324,7 @@ export function App() {
           <RhythmGame
             rhythmBest={progress.rhythmBest}
             onAddStars={handleAddStars}
-            onRecordChallenge={recordRhythmChallenge}
-            onRecordMelodyClear={recordRhythmMelodyClear}
+            onRecordStage={recordRhythmStage}
             onRecordBeatQuizBest={recordBeatQuizBest}
             onBurst={spawnBurst}
           />

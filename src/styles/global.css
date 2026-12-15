@@ -1817,6 +1817,139 @@ button {
   font-size: 14.5px;
 }
 
+/* ---------- rhythm play-along highway ---------- */
+.chips.rhythm-stages {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.chips.rhythm-stages .chip {
+  padding: 9px 6px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+.chips.rhythm-stages .chip.active {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #fff;
+}
+
+.chips.rhythm-stages .chip small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+.rhythm-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.legend-pill {
+  font-size: 12.5px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 5px 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface2);
+}
+
+.legend-pill.tap {
+  color: #e09a00;
+}
+
+.legend-pill.hold {
+  color: var(--blue);
+}
+
+.legend-pill.rest {
+  color: var(--sub);
+}
+
+.rhythm-highway-wrap {
+  position: relative;
+  height: clamp(230px, 34vh, 285px);
+  margin-top: 12px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #171c3d;
+  border: 3px solid #343a6b;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
+}
+
+.rhythm-highway-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+.drum-pads {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.drum-pad {
+  border: none;
+  border-radius: 20px;
+  padding: 15px 12px;
+  color: #fff;
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 22px;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.drum-pad small {
+  display: block;
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+.drum-pad.left {
+  background: linear-gradient(135deg, #ff5d73, #ff8c42);
+  box-shadow: 0 6px 0 #c93b52;
+}
+
+.drum-pad.right {
+  background: linear-gradient(135deg, #4361ee, #06b6a4);
+  box-shadow: 0 6px 0 #2b43b8;
+}
+
+.drum-pad.pressed,
+.drum-pad:active {
+  transform: translateY(4px);
+}
+
+.drum-pad.left.pressed,
+.drum-pad.left:active {
+  box-shadow: 0 2px 0 #c93b52;
+}
+
+.drum-pad.right.pressed,
+.drum-pad.right:active {
+  box-shadow: 0 2px 0 #2b43b8;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
   .free-grid {
@@ -1894,6 +2027,16 @@ button {
   }
   .chips.shoot-stages {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .chips.rhythm-stages {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .drum-pad {
+    font-size: 19px;
+    padding: 14px 8px;
+  }
+  .drum-pad small {
+    font-size: 11px;
   }
   .shoot-wrap {
     height: clamp(320px, 50vh, 420px);

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
-import { SymbolSvg } from "../components/MusicNotation";
-import { getSymbolMeta, WHITE_NOTES } from "../data/musicTheory";
-import { SONGS } from "../data/songs";
+import { drawSymbolCanvas, SymbolSvg } from "../components/MusicNotation";
+import { getSymbolMeta } from "../data/musicTheory";
+import { RHYTHM_STAGES, type RhythmEvent } from "../data/rhythmPatterns";
 import type { NoteSymbolId } from "../types/music";
 
 interface RhythmGameProps {
@@ -12,31 +12,31 @@ interface RhythmGameProps {
     challengeCombo: number;
     melodyClears: Record<string, number>;
     beatQuizBest: number;
+    stageClears?: Record<number, { bestScore: number; bestAccuracy: number }>;
   };
   onAddStars: (n: number) => void;
-  onRecordChallenge: (score: number, combo: number) => void;
-  onRecordMelodyClear: (songId: string) => void;
+  onRecordStage: (stage: number, score: number, accuracy: number, combo: number) => void;
   onRecordBeatQuizBest: (score: number) => void;
   onBurst: (el: HTMLElement | null) => void;
 }
 
-const LANES = [
-  { name: "도", note: 0, color: "#ff5d73", keyHint: "D" },
-  { name: "미", note: 2, color: "#f4b400", keyHint: "F" },
-  { name: "솔", note: 4, color: "#4361ee", keyHint: "J" },
-  { name: "높은 도", note: 7, color: "#06b6a4", keyHint: "K" }
-];
+type EventOutcome = "pending" | "activeHold" | "perfect" | "good" | "short" | "miss" | "restOk" | "restFail";
 
-const MELODY_SONGS = SONGS.slice(0, 3); // twinkle, schoolbell, butterfly
+interface RuntimeEvent extends RhythmEvent {
+  outcome: EventOutcome;
+  holdProgress: number; // 0..1
+  holdStartedAtBeat?: number;
+}
 
-interface FallingStar {
-  id: number;
-  lane: number;
-  pitchNote: number;
-  born: number;
-  hitAt: number;
-  fallMs: number;
+interface HitSpark {
+  x: number;
   y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  life: number;
+  max: number;
+  glyph: string;
 }
 
 interface BeatQuestion {
@@ -54,6 +54,7 @@ const SYMBOL_QUIZ_POOL: NoteSymbolId[] = [
   "half",
   "quarter",
   "eighth",
+  "sixteenth",
   "wholeRest",
   "halfRest",
   "quarterRest",
@@ -63,17 +64,18 @@ const SYMBOL_QUIZ_POOL: NoteSymbolId[] = [
 const ADD_QUIZ_TEMPLATES: Array<{
   a: NoteSymbolId;
   b: NoteSymbolId;
-  ans: number;
+  ansLabel: string;
   choices: string[];
 }> = [
-  { a: "quarter", b: "quarter", ans: 2, choices: ["1박", "2박", "3박", "4박"] },
-  { a: "quarter", b: "half", ans: 3, choices: ["2박", "3박", "4박", "5박"] },
-  { a: "half", b: "half", ans: 4, choices: ["2박", "3박", "4박", "6박"] },
-  { a: "dottedHalf", b: "quarter", ans: 4, choices: ["2박", "3박", "4박", "5박"] },
-  { a: "eighth", b: "eighth", ans: 1, choices: ["½박", "1박", "2박", "3박"] },
-  { a: "half", b: "quarterRest", ans: 3, choices: ["1박", "2박", "3박", "4박"] },
-  { a: "quarter", b: "halfRest", ans: 3, choices: ["2박", "3박", "4박", "1박"] },
-  { a: "dottedHalf", b: "quarterRest", ans: 4, choices: ["2박", "3박", "4박", "5박"] }
+  { a: "quarter", b: "quarter", ansLabel: "2박", choices: ["1박", "2박", "3박", "4박"] },
+  { a: "quarter", b: "half", ansLabel: "3박", choices: ["2박", "3박", "4박", "5박"] },
+  { a: "half", b: "half", ansLabel: "4박", choices: ["2박", "3박", "4박", "6박"] },
+  { a: "dottedHalf", b: "quarter", ansLabel: "4박", choices: ["2박", "3박", "4박", "5박"] },
+  { a: "eighth", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "2박", "3박"] },
+  { a: "sixteenth", b: "sixteenth", ansLabel: "½박", choices: ["¼박", "½박", "1박", "2박"] },
+  { a: "half", b: "quarterRest", ansLabel: "3박", choices: ["1박", "2박", "3박", "4박"] },
+  { a: "quarter", b: "halfRest", ansLabel: "3박", choices: ["2박", "3박", "4박", "1박"] },
+  { a: "eighthRest", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "1.5박", "2박"] }
 ];
 
 function formatBeats(b: number): string {
@@ -90,9 +92,12 @@ function buildBeatQuestions(): BeatQuestion[] {
       const meta = getSymbolMeta(sym);
       const askBeat = i % 4 === 0;
       if (askBeat) {
-        const allBeats = ["4박", "3박", "2박", "1박", "½박"];
+        const allBeats = ["4박", "3박", "2박", "1박", "½박", "¼박"];
         const ans = formatBeats(meta.beats);
-        const distractors = allBeats.filter((b) => b !== ans).sort(() => Math.random() - 0.5).slice(0, 3);
+        const distractors = allBeats
+          .filter((b) => b !== ans)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3);
         qs.push({
           kind: "identify",
           prompt: `이 ${meta.kind === "note" ? "음표" : "쉼표"}(${meta.name})는 몇 박일까요?`,
@@ -102,7 +107,9 @@ function buildBeatQuestions(): BeatQuestion[] {
           explain: `${meta.name} — ${meta.tip}`
         });
       } else {
-        const sameKind = SYMBOL_QUIZ_POOL.filter((id) => getSymbolMeta(id).kind === meta.kind && id !== sym);
+        const sameKind = SYMBOL_QUIZ_POOL.filter(
+          (id) => getSymbolMeta(id).kind === meta.kind && id !== sym
+        );
         const distractors = sameKind
           .sort(() => Math.random() - 0.5)
           .slice(0, 3)
@@ -124,53 +131,63 @@ function buildBeatQuestions(): BeatQuestion[] {
         kind: "add",
         prompt: "두 박자를 모두 더하면 몇 박일까요?",
         symbols: [tpl.a, tpl.b],
-        answerLabel: `${tpl.ans}박`,
+        answerLabel: tpl.ansLabel,
         choices: [...tpl.choices],
-        explain: `${ma.name}(${formatBeats(ma.beats)}) + ${mb.name}(${formatBeats(mb.beats)}) = ${tpl.ans}박!`
+        explain: `${ma.name}(${formatBeats(ma.beats)}) + ${mb.name}(${formatBeats(mb.beats)}) = ${tpl.ansLabel}!`
       });
     }
   }
   return qs;
 }
 
-function mapNoteToLane(noteIdx: number): number {
-  if (noteIdx <= 1) return 0; // 도, 레 -> lane 0
-  if (noteIdx <= 3) return 1; // 미, 파 -> lane 1
-  if (noteIdx <= 5) return 2; // 솔, 라 -> lane 2
-  return 3; // 시, 높은 도 -> lane 3
+function roundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
 }
 
 export function RhythmGame({
   rhythmBest,
   onAddStars,
-  onRecordChallenge,
-  onRecordMelodyClear,
+  onRecordStage,
   onRecordBeatQuizBest,
   onBurst
 }: RhythmGameProps) {
-  const [subTab, setSubTab] = useState<"catch" | "quiz">("catch");
-  const [catchMode, setCatchMode] = useState<"melody" | "challenge">("melody");
-  const [melodyIdx, setMelodyIdx] = useState(0);
+  const [subTab, setSubTab] = useState<"playalong" | "quiz">("playalong");
+  const [stageNum, setStageNum] = useState(1);
+  const [tempoScale, setTempoScale] = useState<0.85 | 1 | 1.15>(1);
+  const [showSyllables, setShowSyllables] = useState(true);
 
-  // Catch game state
   const [running, setRunning] = useState(false);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(30);
+  const [accuracy, setAccuracy] = useState(100);
+  const [measureNow, setMeasureNow] = useState(0);
   const [beatPulse, setBeatPulse] = useState(0);
-  const [stars, setStars] = useState<FallingStar[]>([]);
-  const [flashLane, setFlashLane] = useState<number | null>(null);
-  const [judge, setJudge] = useState<{ text: string; color: string; seq: number } | null>(null);
-  const [boardOverlay, setBoardOverlay] = useState<{
+  const [leftPressed, setLeftPressed] = useState(false);
+  const [rightPressed, setRightPressed] = useState(false);
+  const [overlay, setOverlay] = useState<{
     visible: boolean;
     title: string;
     sub: string;
   }>({
     visible: true,
-    title: "준비됐나요?",
-    sub: "별이 점선에 닿을 때 같은 색 버튼을 톡! 키보드 D F J K 도 가능해요."
+    title: RHYTHM_STAGES[0].title,
+    sub: RHYTHM_STAGES[0].desc
   });
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState("유튜브 리듬 따라치기처럼 박자 길이에 맞춰 톡! / 꾹~ / 쉿! 해보세요.");
 
   // Beat quiz state
   const [questions, setQuestions] = useState<BeatQuestion[]>(() => buildBeatQuestions());
@@ -178,328 +195,801 @@ export function RhythmGame({
   const [qScore, setQScore] = useState(0);
   const [qAnswered, setQAnswered] = useState<string | null>(null);
   const [qDone, setQDone] = useState(false);
-  const [qMsg, setQMsg] = useState("음표와 쉼표의 이름·박자를 맞혀보세요!");
+  const [qMsg, setQMsg] = useState("16분음표부터 온음표·쉼표까지 이름과 박자를 맞혀보세요!");
 
-  const boardRef = useRef<HTMLDivElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const quizStageRef = useRef<HTMLDivElement | null>(null);
 
-  const engineRef = useRef({
+  const activePointersRef = useRef<Set<string>>(new Set());
+  const activeHoldStopRef = useRef<(() => void) | null>(null);
+  const activeHoldIdRef = useRef<number | null>(null);
+  const lastTapVisualUntilRef = useRef<number>(0);
+
+  const showSyllablesRef = useRef(showSyllables);
+  showSyllablesRef.current = showSyllables;
+
+  const engRef = useRef({
     running: false,
-    mode: "melody" as "melody" | "challenge",
-    melodyId: MELODY_SONGS[0].id,
-    notes: [] as FallingStar[],
-    nextId: 1,
+    stage: 1,
+    bpm: 92,
+    beat0AudioTime: 0,
+    totalBeats: 32,
+    totalMeasures: 8,
+    events: [] as RuntimeEvent[],
+    sparks: [] as HitSpark[],
     score: 0,
     combo: 0,
-    best: 0,
-    endAt: 0,
-    lastLane: -1,
-    sameCount: 0,
-    rafId: 0,
-    spawnTimer: 0,
-    tickTimer: 0,
-    melodyTimers: [] as number[],
-    allSpawned: false
+    bestCombo: 0,
+    judgedCount: 0,
+    hitCount: 0,
+    lastBeatPulse: -1,
+    lastMeasure: -1,
+    judgeText: "",
+    judgeColor: "#ffffff",
+    judgeUntil: 0,
+    w: 620,
+    h: 250
   });
 
-  const showJudgeText = useCallback((text: string, color: string) => {
-    setJudge((prev) => ({ text, color, seq: (prev?.seq ?? 0) + 1 }));
+  const stopHoldSound = useCallback(() => {
+    if (activeHoldStopRef.current) {
+      activeHoldStopRef.current();
+      activeHoldStopRef.current = null;
+    }
+    activeHoldIdRef.current = null;
   }, []);
 
-  const stopCatch = useCallback((keepOverlay: boolean) => {
-    const eng = engineRef.current;
-    eng.running = false;
-    if (eng.rafId) window.cancelAnimationFrame(eng.rafId);
-    if (eng.spawnTimer) window.clearInterval(eng.spawnTimer);
-    if (eng.tickTimer) window.clearInterval(eng.tickTimer);
-    for (const id of eng.melodyTimers) window.clearTimeout(id);
-    eng.melodyTimers = [];
-    eng.rafId = 0;
-    eng.spawnTimer = 0;
-    eng.tickTimer = 0;
-    eng.notes = [];
-    setStars([]);
-    setRunning(false);
-    if (keepOverlay) {
-      setBoardOverlay((prev) => ({ ...prev, visible: true }));
+  const stopHighway = useCallback(
+    (showOverlayBox: boolean, overlayTitle?: string, overlaySub?: string) => {
+      engRef.current.running = false;
+      activePointersRef.current.clear();
+      setLeftPressed(false);
+      setRightPressed(false);
+      stopHoldSound();
+      bgmPlayer.stop();
+      setRunning(false);
+      if (showOverlayBox) {
+        const st = RHYTHM_STAGES[engRef.current.stage - 1];
+        setOverlay({
+          visible: true,
+          title: overlayTitle ?? st.title,
+          sub: overlaySub ?? st.desc
+        });
+      }
+    },
+    [stopHoldSound]
+  );
+
+  const resizeCanvas = useCallback(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    engRef.current.w = w;
+    engRef.current.h = h;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }, []);
+
+  const showJudge = useCallback((text: string, color: string) => {
+    const eng = engRef.current;
+    eng.judgeText = text;
+    eng.judgeColor = color;
+    eng.judgeUntil = performance.now() + 700;
+  }, []);
+
+  const spawnSparks = useCallback((x: number, y: number, color: string, count: number) => {
+    const glyphs = ["★", "♪", "✦"];
+    const eng = engRef.current;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 55 + Math.random() * 140;
+      eng.sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 40,
+        color: Math.random() < 0.65 ? color : "#ffd34d",
+        life: 0,
+        max: 0.45 + Math.random() * 0.25,
+        glyph: glyphs[i % glyphs.length]
+      });
     }
   }, []);
 
+  const selectStage = useCallback(
+    (num: number) => {
+      stopHighway(true);
+      engRef.current.stage = num;
+      const st = RHYTHM_STAGES[num - 1];
+      setStageNum(num);
+      setScore(0);
+      setCombo(0);
+      setAccuracy(100);
+      setMeasureNow(0);
+      setOverlay({
+        visible: true,
+        title: st.title,
+        sub: st.desc
+      });
+      setMsg(`${st.title} · ${st.sub}`);
+    },
+    [stopHighway]
+  );
+
+  const finishStage = useCallback(() => {
+    const eng = engRef.current;
+    const finalScore = eng.score;
+    const finalBest = eng.bestCombo;
+    const acc =
+      eng.judgedCount > 0 ? Math.round((eng.hitCount / eng.judgedCount) * 100) : 100;
+    const stNum = eng.stage;
+
+    stopHighway(false);
+    setAccuracy(acc);
+
+    const stars = acc >= 90 ? 4 : acc >= 75 ? 3 : acc >= 50 ? 2 : finalScore > 0 ? 1 : 0;
+    if (stars > 0) onAddStars(stars);
+    onRecordStage(stNum, finalScore, acc, finalBest);
+    soundEngine.playFanfare();
+    onBurst(wrapRef.current);
+
+    setOverlay({
+      visible: true,
+      title: `완주! ${finalScore}점 (${acc}%) ★`,
+      sub: `최고 ${finalBest}콤보 · 별 ${stars}개를 받았어요! 다음 단계나 빠른 템포에도 도전해 보세요.`
+    });
+    setMsg(
+      acc >= 85
+        ? "박자 감각이 정말 정확해요! ★★★"
+        : "잘했어요! 말하기(타·티·티카·쉿)를 따라 말하며 치면 더 정확해져요 ♪"
+    );
+  }, [onAddStars, onBurst, onRecordStage, stopHighway]);
+
+  const startHighway = () => {
+    soundEngine.ensureAudio();
+    resizeCanvas();
+
+    const st = RHYTHM_STAGES[stageNum - 1];
+    const effectiveBpm = Math.round(st.bpm * tempoScale);
+    const beatSec = 60 / effectiveBpm;
+    const audioNow = soundEngine.getCurrentTime();
+    // 4-beat count-in starts immediately after 0.12s buffer
+    const countStart = audioNow + 0.12;
+    const beat0 = countStart + beatSec * 4;
+
+    for (let c = 0; c < 4; c++) {
+      soundEngine.playMetronome(c === 0, countStart - audioNow + c * beatSec);
+    }
+
+    const eng = engRef.current;
+    eng.running = true;
+    eng.stage = stageNum;
+    eng.bpm = effectiveBpm;
+    eng.beat0AudioTime = beat0;
+    eng.totalBeats = st.totalBeats;
+    eng.totalMeasures = st.measures;
+    eng.events = st.events.map((ev) => ({
+      ...ev,
+      outcome: "pending",
+      holdProgress: 0
+    }));
+    eng.sparks = [];
+    eng.score = 0;
+    eng.combo = 0;
+    eng.bestCombo = 0;
+    eng.judgedCount = 0;
+    eng.hitCount = 0;
+    eng.lastBeatPulse = -1;
+    eng.lastMeasure = -1;
+    eng.judgeText = "";
+
+    setScore(0);
+    setCombo(0);
+    setAccuracy(100);
+    setMeasureNow(0);
+    setBeatPulse(0);
+    setOverlay((prev) => ({ ...prev, visible: false }));
+    setMsg("하나·둘·셋·넷 구령 뒤에 시작해요! 톡! 꾹~ 쉿! 리듬을 타보세요.");
+    setRunning(true);
+
+    bgmPlayer.playSynced("rhythm", effectiveBpm, beat0);
+    wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  // Trigger pad press / release
+  const handlePadPress = useCallback(() => {
+    soundEngine.ensureAudio();
+    lastTapVisualUntilRef.current = performance.now() + 130;
+
+    const eng = engRef.current;
+    if (!eng.running) {
+      soundEngine.playRhythmTap("quarter");
+      return;
+    }
+
+    const beatSec = 60 / eng.bpm;
+    const audioNow = soundEngine.getCurrentTime();
+    const nowBeat = (audioNow - eng.beat0AudioTime) / beatSec;
+
+    // 1. Check if tapping during an active rest zone
+    const activeRest = eng.events.find(
+      (ev) =>
+        ev.kind === "rest" &&
+        ev.outcome === "pending" &&
+        nowBeat >= ev.startBeat - 0.1 &&
+        nowBeat <= ev.startBeat + ev.beats - 0.14
+    );
+    if (activeRest) {
+      activeRest.outcome = "restFail";
+      eng.judgedCount++;
+      eng.combo = 0;
+      setCombo(0);
+      setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+      soundEngine.playRestFail();
+      showJudge("앗! 쉼표예요, 쉬어요!", "#fb7185");
+      return;
+    }
+
+    // 2. Find closest pending tap/hold note within forgiving timing window (±0.22s)
+    const maxWindowBeats = 0.22 / beatSec;
+    let candidate: RuntimeEvent | null = null;
+    let bestAbsSec = 999;
+    for (const ev of eng.events) {
+      if (ev.kind === "rest" || ev.outcome !== "pending") continue;
+      const diffBeats = Math.abs(nowBeat - ev.startBeat);
+      const diffSec = diffBeats * beatSec;
+      if (diffBeats <= maxWindowBeats && diffSec < bestAbsSec) {
+        bestAbsSec = diffSec;
+        candidate = ev;
+      }
+    }
+
+    if (!candidate) {
+      soundEngine.playTone(392, 0, 0.16, 0.14, "marimba");
+      showJudge("조금만 기다려요", "#c9d2ff");
+      return;
+    }
+
+    const hitX = Math.min(115, eng.w * 0.22);
+    const laneY = eng.h * 0.56;
+    const meta = getSymbolMeta(candidate.symbol);
+
+    if (candidate.kind === "tap") {
+      const perfect = bestAbsSec <= 0.11;
+      candidate.outcome = perfect ? "perfect" : "good";
+      eng.judgedCount++;
+      eng.hitCount++;
+      eng.combo++;
+      eng.bestCombo = Math.max(eng.bestCombo, eng.combo);
+      eng.score += perfect ? 100 : 60;
+      setScore(eng.score);
+      setCombo(eng.combo);
+      setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+
+      soundEngine.playRhythmTap(candidate.symbol);
+      spawnSparks(hitX, laneY, meta.color, perfect ? 10 : 6);
+      showJudge(perfect ? "완벽해요! ★" : "좋아요! ♪", perfect ? "#ffd34d" : "#ffffff");
+    } else {
+      // Hold note (half 2 beats or whole 4 beats)
+      stopHoldSound();
+      candidate.outcome = "activeHold";
+      candidate.holdStartedAtBeat = nowBeat;
+      activeHoldIdRef.current = candidate.id;
+      activeHoldStopRef.current = soundEngine.startHoldTone(candidate.symbol);
+      spawnSparks(hitX, laneY, meta.color, 7);
+      showJudge(`꾹~ ${candidate.beats}박 누르고 있기!`, "#38bdf8");
+    }
+  }, [showJudge, spawnSparks, stopHoldSound]);
+
+  const handlePadRelease = useCallback(() => {
+    const eng = engRef.current;
+    if (activeHoldIdRef.current === null) return;
+    const holdId = activeHoldIdRef.current;
+    const ev = eng.events.find((item) => item.id === holdId);
+    stopHoldSound();
+
+    if (!ev || ev.outcome !== "activeHold") return;
+
+    const beatSec = 60 / eng.bpm;
+    const nowBeat = (soundEngine.getCurrentTime() - eng.beat0AudioTime) / beatSec;
+    const heldRatio = Math.max(0, Math.min(1, (nowBeat - ev.startBeat) / ev.beats));
+
+    eng.judgedCount++;
+    eng.hitCount++;
+    eng.combo++;
+    eng.bestCombo = Math.max(eng.bestCombo, eng.combo);
+
+    if (heldRatio >= 0.65) {
+      ev.outcome = "perfect";
+      ev.holdProgress = 1;
+      const bonus = ev.symbol === "whole" ? 220 : 160;
+      eng.score += bonus;
+      soundEngine.playRestSuccess();
+      showJudge("꾹~ 완벽! ★★", "#ffd34d");
+    } else {
+      ev.outcome = "short";
+      ev.holdProgress = heldRatio;
+      eng.score += 70;
+      showJudge("조금 짧았어요 ♪", "#a5f3fc");
+    }
+    setScore(eng.score);
+    setCombo(eng.combo);
+    setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+  }, [showJudge, stopHoldSound]);
+
+  const acquireInput = useCallback(
+    (key: string, side: "left" | "right") => {
+      if (activePointersRef.current.has(key)) return;
+      activePointersRef.current.add(key);
+      if (side === "left") setLeftPressed(true);
+      else setRightPressed(true);
+      handlePadPress();
+    },
+    [handlePadPress]
+  );
+
+  const releaseInput = useCallback(
+    (key: string, side: "left" | "right") => {
+      if (!activePointersRef.current.has(key)) return;
+      activePointersRef.current.delete(key);
+      if (side === "left") setLeftPressed(false);
+      else setRightPressed(false);
+      if (activePointersRef.current.size === 0) {
+        handlePadRelease();
+      }
+    },
+    [handlePadRelease]
+  );
+
+  // Keyboard support (F / Space = left pad, J / Enter = right pad)
+  useEffect(() => {
+    if (subTab !== "playalong") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const code = e.code;
+      if (code === "KeyF" || code === "Space" || code === "KeyD") {
+        e.preventDefault();
+        acquireInput(`key:${code}`, "left");
+      } else if (code === "KeyJ" || code === "KeyK" || code === "Enter") {
+        e.preventDefault();
+        acquireInput(`key:${code}`, "right");
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const code = e.code;
+      if (code === "KeyF" || code === "Space" || code === "KeyD") {
+        releaseInput(`key:${code}`, "left");
+      } else if (code === "KeyJ" || code === "KeyK" || code === "Enter") {
+        releaseInput(`key:${code}`, "right");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [acquireInput, releaseInput, subTab]);
+
+  // Visibility auto-pause & unmount cleanup
   useEffect(() => {
     const onVis = () => {
-      if (document.hidden && engineRef.current.running) {
-        stopCatch(true);
-        setBoardOverlay({
-          visible: true,
-          title: "잠깐 멈췄어요",
-          sub: "다른 화면으로 이동해서 일시정지됐어요. 다시 시작해 주세요!"
-        });
+      if (document.hidden && engRef.current.running) {
+        stopHighway(true, "잠깐 멈췄어요", "다른 화면으로 이동해서 일시정지됐어요. 다시 시작해 주세요!");
       }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
-      stopCatch(false);
-      bgmPlayer.stop();
+      stopHighway(false);
     };
-  }, [stopCatch]);
+  }, [stopHighway]);
 
+  // BGM handling for quiz sub-tab
   useEffect(() => {
-    if (subTab === "catch") {
-      if (running) {
-        if (catchMode === "challenge") {
-          bgmPlayer.play("rhythm");
-        } else {
-          bgmPlayer.play("rhythmBeat", Math.min(96, MELODY_SONGS[melodyIdx].bpm));
-        }
-      } else {
-        bgmPlayer.stop();
-      }
-    } else {
+    if (subTab === "quiz") {
+      stopHighway(false);
       if (!qDone) {
         bgmPlayer.play("rhythm", 104);
       } else {
         bgmPlayer.stop();
       }
     }
-  }, [catchMode, melodyIdx, qDone, running, subTab]);
+  }, [qDone, stopHighway, subTab]);
 
-  const finishCatch = useCallback(() => {
-    const eng = engineRef.current;
-    const finalScore = eng.score;
-    const finalBest = eng.best;
-    const finishedMode = eng.mode;
-    const melodyId = eng.melodyId;
-
-    stopCatch(false);
-    setTimeLeft(0);
-
-    const earnedStars =
-      finalScore >= 1800 ? 5 : finalScore >= 1300 ? 4 : finalScore >= 900 ? 3 : finalScore >= 450 ? 2 : finalScore > 0 ? 1 : 0;
-    if (earnedStars > 0) onAddStars(earnedStars);
-
-    if (finishedMode === "challenge") {
-      onRecordChallenge(finalScore, finalBest);
-    } else if (finalScore > 0) {
-      onRecordMelodyClear(melodyId);
-    }
-
-    setBoardOverlay({
-      visible: true,
-      title: `끝! ${finalScore}점 ★`,
-      sub: `최고 ${finalBest}콤보 · 별 ${earnedStars}개를 받았어요. 한 번 더 해볼까요?`
-    });
-    setMsg(
-      finalScore >= 1300
-        ? "박자 천재예요! 정말 대단해요 ★"
-        : finalScore >= 650
-          ? "리듬을 정말 잘 타요!"
-          : "잘했어요! 한 번 더 하면 더 많이 잡을 수 있어요."
-    );
-    soundEngine.playFanfare();
-  }, [onAddStars, onRecordChallenge, onRecordMelodyClear, stopCatch]);
-
-  const startCatch = () => {
-    soundEngine.ensureAudio();
-    stopCatch(false);
-
-    const eng = engineRef.current;
-    eng.running = true;
-    eng.mode = catchMode;
-    eng.score = 0;
-    eng.combo = 0;
-    eng.best = 0;
-    eng.lastLane = -1;
-    eng.sameCount = 0;
-    eng.notes = [];
-    eng.allSpawned = false;
-
-    setScore(0);
-    setCombo(0);
-    setBoardOverlay((prev) => ({ ...prev, visible: false }));
-    setMsg("별이 점선에 닿을 때 눌러요!");
-    setRunning(true);
-
-    const fallMsFixed = 1950;
-
-    if (catchMode === "challenge") {
-      const DURATION = 30;
-      eng.endAt = performance.now() + DURATION * 1000;
-      setTimeLeft(DURATION);
-
-      const spawnRandom = () => {
-        if (!eng.running) return;
-        let li = 0;
-        do {
-          li = Math.floor(Math.random() * 4);
-        } while (li === eng.lastLane && eng.sameCount >= 2);
-        eng.sameCount = li === eng.lastLane ? eng.sameCount + 1 : 0;
-        eng.lastLane = li;
-        const elapsed = DURATION - Math.max(0, (eng.endAt - performance.now()) / 1000);
-        const fallMs = Math.max(1450, 2250 - elapsed * 25);
-        const now = performance.now();
-        eng.notes.push({
-          id: eng.nextId++,
-          lane: li,
-          pitchNote: LANES[li].note,
-          born: now,
-          hitAt: now + fallMs,
-          fallMs,
-          y: -56
-        });
-      };
-
-      spawnRandom();
-      eng.spawnTimer = window.setInterval(spawnRandom, 760);
-      eng.tickTimer = window.setInterval(() => {
-        const left = Math.ceil((eng.endAt - performance.now()) / 1000);
-        if (left <= 0) {
-          finishCatch();
-          return;
-        }
-        setTimeLeft(left);
-        setBeatPulse((p) => (p + 1) % 4);
-      }, 480);
-    } else {
-      // Melody rhythm mode: schedule stars according to actual song note beats
-      const song = MELODY_SONGS[melodyIdx];
-      eng.melodyId = song.id;
-      const beatMs = 60000 / Math.min(96, song.bpm); // gentle tempo for kids
-      let offsetMs = 250;
-      song.notes.forEach((sn, idx) => {
-        const spawnAt = offsetMs;
-        const tid = window.setTimeout(() => {
-          if (!eng.running) return;
-          const now = performance.now();
-          eng.notes.push({
-            id: eng.nextId++,
-            lane: mapNoteToLane(sn.note),
-            pitchNote: sn.note,
-            born: now,
-            hitAt: now + fallMsFixed,
-            fallMs: fallMsFixed,
-            y: -56
-          });
-          if (idx === song.notes.length - 1) {
-            eng.allSpawned = true;
-          }
-        }, spawnAt);
-        eng.melodyTimers.push(tid);
-        offsetMs += sn.beat * beatMs;
-      });
-
-      const totalSec = Math.ceil((offsetMs + fallMsFixed + 800) / 1000);
-      eng.endAt = performance.now() + totalSec * 1000;
-      setTimeLeft(totalSec);
-
-      eng.tickTimer = window.setInterval(() => {
-        const left = Math.max(0, Math.ceil((eng.endAt - performance.now()) / 1000));
-        setTimeLeft(left);
-        setBeatPulse((p) => (p + 1) % 4);
-        if (eng.allSpawned && eng.notes.length === 0 && left <= 1) {
-          finishCatch();
-        }
-      }, 300);
-    }
-
-    const frame = (now: number) => {
-      if (!eng.running) return;
-      const h = boardRef.current?.clientHeight ?? 330;
-      const targetY = h - 62;
-      const nextNotes: FallingStar[] = [];
-
-      for (const n of eng.notes) {
-        const prog = (now - n.born) / n.fallMs;
-        n.y = -56 + prog * (targetY + 56);
-        if (n.y > h + 10) {
-          if (eng.combo >= 5) showJudgeText("아쉬워요!", "#ffd6dd");
-          eng.combo = 0;
-          setCombo(0);
-        } else {
-          nextNotes.push(n);
-        }
-      }
-      eng.notes = nextNotes;
-      setStars([...nextNotes]);
-
-      if (eng.mode === "melody" && eng.allSpawned && eng.notes.length === 0) {
-        finishCatch();
-        return;
-      }
-
-      eng.rafId = window.requestAnimationFrame(frame);
-    };
-
-    eng.rafId = window.requestAnimationFrame(frame);
-  };
-
-  const tapLane = useCallback(
-    (li: number) => {
-      soundEngine.ensureAudio();
-      setFlashLane(li);
-      window.setTimeout(() => setFlashLane((prev) => (prev === li ? null : prev)), 140);
-
-      const eng = engineRef.current;
-      if (!eng.running) {
-        soundEngine.playWhiteNote(LANES[li].note);
-        return;
-      }
-
-      const h = boardRef.current?.clientHeight ?? 330;
-      const targetY = h - 62;
-      let bestIdx = -1;
-      let bestDist = 1e9;
-
-      eng.notes.forEach((n, idx) => {
-        if (n.lane !== li) return;
-        const dist = Math.abs(n.y + 26 - targetY);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = idx;
-        }
-      });
-
-      if (bestIdx >= 0 && bestDist <= 68) {
-        const hit = eng.notes[bestIdx];
-        eng.notes.splice(bestIdx, 1);
-        setStars([...eng.notes]);
-
-        eng.combo++;
-        eng.best = Math.max(eng.best, eng.combo);
-        const perfect = bestDist <= 32;
-        eng.score += perfect ? 100 : 60;
-        setScore(eng.score);
-        setCombo(eng.combo);
-
-        soundEngine.playWhiteNote(hit.pitchNote);
-        showJudgeText(perfect ? "완벽해요! ★" : "좋아요! ♪", perfect ? "#ffd34d" : "#ffffff");
-        if (eng.combo > 0 && eng.combo % 10 === 0) {
-          setMsg(`${eng.combo}콤보! 박자 감각이 대단해요!`);
-        }
-      } else {
-        soundEngine.playTone(WHITE_NOTES[LANES[li].note].freq, 0, 0.45, 0.2);
-        eng.combo = 0;
-        setCombo(0);
-        showJudgeText("조금만 기다려요", "#c9d2ff");
-      }
-    },
-    [showJudgeText]
-  );
-
-  // Keyboard support D F J K for lanes 0..3
+  // 60fps Canvas highway loop
   useEffect(() => {
-    if (subTab !== "catch") return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      const idx = "dfjk".indexOf(e.key.toLowerCase());
-      if (idx >= 0) {
-        e.preventDefault();
-        tapLane(idx);
+    if (subTab !== "playalong") return;
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    let rafId = 0;
+
+    const frame = (nowPerf: number) => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      const eng = engRef.current;
+
+      if (canvas && ctx && eng.w > 0 && eng.h > 0) {
+        const w = eng.w;
+        const h = eng.h;
+        const hitX = Math.min(115, w * 0.22);
+        const laneY = h * 0.56;
+        const pxPerBeat = Math.max(104, Math.min(146, w * 0.21));
+        const beatSec = 60 / eng.bpm;
+
+        let nowBeat = 0;
+        if (eng.running) {
+          const audioNow = soundEngine.getCurrentTime();
+          nowBeat = (audioNow - eng.beat0AudioTime) / beatSec;
+
+          // Update beat pulse lamps & measure counter
+          if (nowBeat >= 0) {
+            const pulseIdx = Math.floor(nowBeat) % 4;
+            if (pulseIdx !== eng.lastBeatPulse) {
+              eng.lastBeatPulse = pulseIdx;
+              setBeatPulse(pulseIdx);
+            }
+            const curMeasure = Math.min(eng.totalMeasures, Math.floor(nowBeat / 4) + 1);
+            if (curMeasure !== eng.lastMeasure) {
+              eng.lastMeasure = curMeasure;
+              setMeasureNow(curMeasure);
+            }
+          }
+
+          // Judge automatic completions / misses
+          const missWindowBeats = 0.23 / beatSec;
+          for (const ev of eng.events) {
+            if (ev.outcome === "pending") {
+              if (ev.kind === "rest") {
+                if (nowBeat > ev.startBeat + ev.beats - 0.1) {
+                  ev.outcome = "restOk";
+                  eng.judgedCount++;
+                  eng.hitCount++;
+                  eng.combo++;
+                  eng.bestCombo = Math.max(eng.bestCombo, eng.combo);
+                  eng.score += 50;
+                  setScore(eng.score);
+                  setCombo(eng.combo);
+                  setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+                  soundEngine.playRestSuccess();
+                  showJudge("쉿! 잘 쉬었어요 ★", "#86efac");
+                }
+              } else if (nowBeat > ev.startBeat + missWindowBeats) {
+                ev.outcome = "miss";
+                eng.judgedCount++;
+                eng.combo = 0;
+                setCombo(0);
+                setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+                showJudge("놓쳤어요!", "#fda4af");
+              }
+            } else if (ev.outcome === "activeHold") {
+              const prog = Math.max(0, Math.min(1, (nowBeat - ev.startBeat) / ev.beats));
+              ev.holdProgress = prog;
+              if (nowBeat >= ev.startBeat + ev.beats - 0.08) {
+                ev.outcome = "perfect";
+                ev.holdProgress = 1;
+                stopHoldSound();
+                eng.judgedCount++;
+                eng.hitCount++;
+                eng.combo++;
+                eng.bestCombo = Math.max(eng.bestCombo, eng.combo);
+                const bonus = ev.symbol === "whole" ? 220 : 160;
+                eng.score += bonus;
+                setScore(eng.score);
+                setCombo(eng.combo);
+                setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+                soundEngine.playRestSuccess();
+                spawnSparks(hitX, laneY, "#ffd34d", 14);
+                showJudge("꾹~ 완벽! ★★", "#ffd34d");
+              }
+            }
+          }
+
+          if (nowBeat >= eng.totalBeats + 1.0) {
+            finishStage();
+          }
+        }
+
+        // Update hit sparks
+        const dt = 0.016;
+        eng.sparks = eng.sparks.filter((sp) => {
+          sp.life += dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vy += 240 * dt;
+          return sp.life < sp.max;
+        });
+
+        // --- DRAW HIGHWAY ---
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+        bgGrad.addColorStop(0, "#171c3d");
+        bgGrad.addColorStop(1, "#272d5e");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Track ribbon behind notes
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(0, laneY - 46, w, 92);
+        ctx.strokeStyle = "rgba(255,255,255,0.14)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, laneY - 46);
+        ctx.lineTo(w, laneY - 46);
+        ctx.moveTo(0, laneY + 46);
+        ctx.lineTo(w, laneY + 46);
+        ctx.stroke();
+
+        // Measure & beat grid lines
+        const minBeatVisible = Math.floor(nowBeat - 2);
+        const maxBeatVisible = Math.ceil(nowBeat + (w - hitX) / pxPerBeat + 2);
+        for (let b = Math.max(0, minBeatVisible); b <= Math.min(eng.totalBeats, maxBeatVisible); b++) {
+          const x = hitX + (b - nowBeat) * pxPerBeat;
+          const isMeasure = b % 4 === 0;
+          ctx.strokeStyle = isMeasure ? "rgba(255,211,77,0.55)" : "rgba(255,255,255,0.13)";
+          ctx.lineWidth = isMeasure ? 3 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x, 38);
+          ctx.lineTo(x, h - 22);
+          ctx.stroke();
+
+          if (isMeasure && b < eng.totalBeats) {
+            ctx.fillStyle = "rgba(255,211,77,0.85)";
+            ctx.font = '700 12px "Noto Sans KR", sans-serif';
+            ctx.textAlign = "left";
+            ctx.fillText(`${Math.floor(b / 4) + 1}마디`, x + 6, 52);
+          }
+        }
+
+        // Top bouncing beat ball (YouTube Rhythm Play-Along cue!)
+        const activeBeatFrac = eng.running ? ((nowBeat % 1) + 1) % 1 : 0;
+        const hopHeight = Math.sin(Math.PI * activeBeatFrac) * 20;
+        const currentBeatNumber = eng.running ? (((Math.floor(nowBeat) % 4) + 4) % 4) + 1 : 1;
+        const ballY = 32 - hopHeight;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        roundedRect(ctx, hitX - 46, 12, 92, 26, 13);
+        ctx.fill();
+        [1, 2, 3, 4].forEach((bn, idx) => {
+          const bx = hitX - 30 + idx * 20;
+          ctx.fillStyle = eng.running && bn === currentBeatNumber ? "#ffd34d" : "rgba(255,255,255,0.4)";
+          ctx.font = '700 13px "Jua", "Noto Sans KR", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(bn), bx, 25);
+        });
+        ctx.fillStyle = "#ffd34d";
+        ctx.shadowColor = "#ffd34d";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(hitX - 30 + (currentBeatNumber - 1) * 20, ballY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Hit zone target circle
+        const isVisPressed =
+          activePointersRef.current.size > 0 || nowPerf < lastTapVisualUntilRef.current;
+        ctx.save();
+        ctx.strokeStyle = isVisPressed ? "#ffd34d" : "rgba(255,255,255,0.85)";
+        ctx.lineWidth = isVisPressed ? 5 : 3.5;
+        ctx.fillStyle = isVisPressed ? "rgba(255,211,77,0.24)" : "rgba(255,255,255,0.08)";
+        ctx.beginPath();
+        ctx.arc(hitX, laneY, isVisPressed ? 31 : 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw beam bars for 8th pairs & 16th quads before note circles
+        for (let i = 0; i < eng.events.length; i++) {
+          const ev = eng.events[i];
+          if (ev.groupPos === 0 && (ev.groupTag === "eighthPair" || ev.groupTag === "sixteenthQuad")) {
+            const count = ev.groupTag === "eighthPair" ? 2 : 4;
+            const last = eng.events[i + count - 1];
+            if (!last) continue;
+            const x1 = hitX + (ev.startBeat - nowBeat) * pxPerBeat;
+            const x2 = hitX + (last.startBeat - nowBeat) * pxPerBeat;
+            if (x2 < -60 || x1 > w + 60) continue;
+            const meta = getSymbolMeta(ev.symbol);
+            ctx.save();
+            ctx.strokeStyle = meta.color;
+            ctx.lineWidth = 5;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(x1, laneY - 36);
+            ctx.lineTo(x2, laneY - 36);
+            ctx.stroke();
+            if (ev.groupTag === "sixteenthQuad") {
+              ctx.beginPath();
+              ctx.moveTo(x1, laneY - 29);
+              ctx.lineTo(x2, laneY - 29);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // Draw notes, hold ribbons, and rests
+        for (const ev of eng.events) {
+          const startX = hitX + (ev.startBeat - nowBeat) * pxPerBeat;
+          const endX = hitX + (ev.startBeat + ev.beats - nowBeat) * pxPerBeat;
+          if (endX < -80 || startX > w + 80) continue;
+
+          const meta = getSymbolMeta(ev.symbol);
+          const faded =
+            ev.outcome === "perfect" ||
+            ev.outcome === "good" ||
+            ev.outcome === "short" ||
+            ev.outcome === "restOk";
+          const missed = ev.outcome === "miss" || ev.outcome === "restFail";
+
+          ctx.save();
+          if (faded) ctx.globalAlpha = 0.28;
+          else if (missed) ctx.globalAlpha = 0.45;
+
+          if (ev.kind === "rest") {
+            const boxW = Math.max(38, ev.beats * pxPerBeat - 10);
+            const boxX = startX + 2;
+            const boxY = laneY - 32;
+            const boxH = 64;
+            roundedRect(ctx, boxX, boxY, boxW, boxH, 16);
+            ctx.fillStyle =
+              ev.outcome === "restFail" ? "rgba(251,113,133,0.3)" : "rgba(148,163,184,0.22)";
+            ctx.fill();
+            ctx.strokeStyle =
+              ev.outcome === "restFail" ? "#fb7185" : "rgba(203,213,225,0.6)";
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            drawSymbolCanvas(
+              ctx,
+              boxX + boxW / 2,
+              laneY - 3,
+              ev.symbol,
+              0.68,
+              ev.outcome === "restFail" ? "#fb7185" : "#e2e8f0",
+              false
+            );
+
+            if (showSyllablesRef.current) {
+              ctx.fillStyle = "#e2e8f0";
+              ctx.font = '700 13px "Jua", "Noto Sans KR", sans-serif';
+              ctx.textAlign = "center";
+              ctx.fillText(ev.syllable, boxX + boxW / 2, laneY + 46);
+            }
+          } else if (ev.kind === "hold") {
+            const ribbonW = Math.max(64, ev.beats * pxPerBeat - 14);
+            const ribbonH = 44;
+            // Sustain ribbon bar
+            roundedRect(ctx, startX, laneY - ribbonH / 2, ribbonW, ribbonH, 22);
+            ctx.fillStyle = "rgba(15,23,42,0.72)";
+            ctx.fill();
+            ctx.strokeStyle = meta.color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Active hold fill
+            if (ev.holdProgress > 0) {
+              const fillW = Math.max(24, ribbonW * ev.holdProgress);
+              roundedRect(ctx, startX, laneY - ribbonH / 2, fillW, ribbonH, 22);
+              ctx.fillStyle = "rgba(255,211,77,0.45)";
+              ctx.fill();
+            }
+
+            // Label inside hold bar
+            ctx.fillStyle = "#ffffff";
+            ctx.font = '700 14px "Jua", "Noto Sans KR", sans-serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`꾹~ ${ev.beats}박`, startX + ribbonW * 0.56, laneY);
+
+            // Note head circle
+            ctx.fillStyle = "#11183c";
+            ctx.beginPath();
+            ctx.arc(startX, laneY, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = ev.outcome === "activeHold" ? "#ffd34d" : meta.color;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            drawSymbolCanvas(ctx, startX - 2, laneY + 8, ev.symbol, 0.54, meta.color, false);
+
+            if (showSyllablesRef.current) {
+              ctx.fillStyle = "#ffd34d";
+              ctx.font = '700 13.5px "Jua", "Noto Sans KR", sans-serif';
+              ctx.textAlign = "center";
+              ctx.fillText(ev.syllable, startX + ribbonW * 0.4, laneY + 46);
+            }
+          } else {
+            // Tap note (quarter, eighth, sixteenth)
+            const radius = ev.symbol === "sixteenth" ? 21 : ev.symbol === "eighth" ? 23 : 26;
+            ctx.fillStyle = "#11183c";
+            ctx.beginPath();
+            ctx.arc(startX, laneY, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = meta.color;
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+
+            drawSymbolCanvas(
+              ctx,
+              startX - 2,
+              laneY + 7,
+              ev.symbol,
+              ev.symbol === "sixteenth" ? 0.44 : 0.5,
+              meta.color,
+              false
+            );
+
+            if (showSyllablesRef.current) {
+              ctx.fillStyle = "#ffffff";
+              ctx.font = '700 13.5px "Jua", "Noto Sans KR", sans-serif';
+              ctx.textAlign = "center";
+              ctx.fillText(ev.syllable, startX, laneY + 46);
+            }
+          }
+          ctx.restore();
+        }
+
+        // Sparks
+        for (const sp of eng.sparks) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - sp.life / sp.max);
+          ctx.fillStyle = sp.color;
+          ctx.font = '20px "Noto Sans KR", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(sp.glyph, sp.x, sp.y);
+          ctx.restore();
+        }
+
+        // Count-in big cue
+        if (eng.running && nowBeat < 0) {
+          const countIdx = Math.max(0, Math.min(3, 4 + Math.floor(nowBeat)));
+          const labels = ["하나!", "둘!", "셋!", "넷!"];
+          ctx.save();
+          ctx.fillStyle = "#ffd34d";
+          ctx.font = '44px "Jua", "Noto Sans KR", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0,0,0,0.6)";
+          ctx.shadowBlur = 12;
+          ctx.fillText(labels[countIdx], w * 0.56, h * 0.5);
+          ctx.restore();
+        }
+
+        // Judgement banner
+        if (nowPerf < eng.judgeUntil && eng.judgeText) {
+          ctx.save();
+          ctx.fillStyle = eng.judgeColor;
+          ctx.font = '26px "Jua", "Noto Sans KR", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0,0,0,0.65)";
+          ctx.shadowBlur = 8;
+          ctx.fillText(eng.judgeText, Math.min(w * 0.58, hitX + 145), 62);
+          ctx.restore();
+        }
       }
+
+      rafId = window.requestAnimationFrame(frame);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [subTab, tapLane]);
+
+    rafId = window.requestAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resizeCanvas);
+    };
+  }, [finishStage, resizeCanvas, showJudge, spawnSparks, stopHoldSound, subTab]);
 
   // Beat Quiz handlers
   const restartQuiz = () => {
@@ -510,7 +1000,7 @@ export function RhythmGame({
     setQScore(0);
     setQAnswered(null);
     setQDone(false);
-    setQMsg("음표와 쉼표의 이름·박자를 맞혀보세요!");
+    setQMsg("16분음표부터 온음표·쉼표까지 이름과 박자를 맞혀보세요!");
   };
 
   const handleQuizChoice = (choice: string) => {
@@ -551,29 +1041,31 @@ export function RhythmGame({
   };
 
   const currentQuestion = questions[qIdx];
+  const currentStageDef = RHYTHM_STAGES[stageNum - 1];
+  const stageClears = rhythmBest.stageClears ?? {};
 
   return (
     <div className="panel on">
       <div className="row spread">
         <div>
-          <h2>리듬 &amp; 박자</h2>
+          <h2>리듬 &amp; 박자 트레이닝</h2>
           <p className="lead" style={{ margin: 0 }}>
-            떨어지는 별을 박자에 맞춰 잡거나, 음표·쉼표 박자 퀴즈를 풀어보세요!
+            경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표와 쉼표</b>의 길이를 손과 눈으로 익혀요!
           </p>
         </div>
         <div className="seg" role="group" aria-label="리듬 놀이 고르기">
           <button
             type="button"
-            className={subTab === "catch" ? "active" : ""}
-            onClick={() => setSubTab("catch")}
+            className={subTab === "playalong" ? "active" : ""}
+            onClick={() => setSubTab("playalong")}
           >
-            ★ 별 리듬 잡기
+            🥁 리듬 따라 치기
           </button>
           <button
             type="button"
             className={subTab === "quiz" ? "active" : ""}
             onClick={() => {
-              stopCatch(true);
+              stopHighway(true);
               setSubTab("quiz");
             }}
           >
@@ -582,85 +1074,90 @@ export function RhythmGame({
         </div>
       </div>
 
-      {subTab === "catch" ? (
+      {subTab === "playalong" ? (
         <>
-          <div className="row spread" style={{ marginTop: 12 }}>
+          <div className="chips rhythm-stages" role="group" aria-label="리듬 단계 고르기">
+            {RHYTHM_STAGES.map((st) => {
+              const cleared = stageClears[st.stage];
+              return (
+                <button
+                  key={st.stage}
+                  type="button"
+                  className={`chip${stageNum === st.stage ? " active" : ""}`}
+                  onClick={() => {
+                    soundEngine.ensureAudio();
+                    selectStage(st.stage);
+                  }}
+                >
+                  {cleared ? "★ " : ""}
+                  {st.title}
+                  <small>{st.sub}</small>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="row spread" style={{ marginTop: 10 }}>
             <div className="row">
-              <div className="seg" role="group" aria-label="리듬 모드">
-                <button
-                  type="button"
-                  className={catchMode === "melody" ? "active" : ""}
-                  onClick={() => {
-                    stopCatch(true);
-                    setCatchMode("melody");
-                  }}
-                >
-                  멜로디 리듬
-                </button>
-                <button
-                  type="button"
-                  className={catchMode === "challenge" ? "active" : ""}
-                  onClick={() => {
-                    stopCatch(true);
-                    setCatchMode("challenge");
-                  }}
-                >
-                  30초 챌린지
-                </button>
+              <div className="seg" role="group" aria-label="템포 빠르기">
+                {[
+                  { val: 0.85 as const, label: "느리게" },
+                  { val: 1 as const, label: "보통" },
+                  { val: 1.15 as const, label: "빠르게" }
+                ].map((t) => (
+                  <button
+                    key={t.val}
+                    type="button"
+                    className={tempoScale === t.val ? "active" : ""}
+                    disabled={running}
+                    onClick={() => setTempoScale(t.val)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-              {catchMode === "melody" && (
-                <div className="chips" role="group" aria-label="멜로디 곡 고르기">
-                  {MELODY_SONGS.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`chip${melodyIdx === idx ? " active" : ""}`}
-                      onClick={() => {
-                        stopCatch(true);
-                        setMelodyIdx(idx);
-                      }}
-                    >
-                      {(rhythmBest.melodyClears[s.id] ?? 0) > 0 ? "★ " : ""}
-                      {s.title}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <button
+                type="button"
+                className={`ghost-btn${showSyllables ? " active-pill" : ""}`}
+                onClick={() => setShowSyllables((prev) => !prev)}
+              >
+                {showSyllables ? "말하기: 켜짐" : "말하기: 꺼짐"}
+              </button>
             </div>
+
             <button
               type="button"
               className="big-btn sun"
               onClick={() => {
                 if (running) {
-                  stopCatch(true);
-                  setBoardOverlay({
-                    visible: true,
-                    title: "준비됐나요?",
-                    sub: "시작하기를 누르면 별이 떨어져요."
-                  });
-                  setTimeLeft(30);
-                  setMsg("");
+                  stopHighway(true, "잠깐 쉬어요", "준비되면 다시 리듬을 타볼까요?");
                 } else {
-                  startCatch();
+                  startHighway();
                 }
               }}
             >
-              {running ? "■ 그만하기" : "▶ 시작하기"}
+              {running ? "■ 그만하기" : "▶ 리듬 시작!"}
             </button>
           </div>
 
-          <div className="row" style={{ marginTop: 12 }}>
+          <div className="rhythm-legend" aria-hidden="true">
+            <span className="legend-pill tap">● 톡! (4분·8분·16분음표)</span>
+            <span className="legend-pill hold">▬ 꾹~ (2분·온음표 누르기)</span>
+            <span className="legend-pill rest">░ 쉿! (쉼표 쉬기)</span>
+          </div>
+
+          <div className="row" style={{ marginTop: 10 }}>
             <span className="pill">
               점수 <b>{score}</b>
             </span>
             <span className="pill">
-              연속 <b>{combo}</b>콤보
+              콤보 <b>{combo}</b>
             </span>
             <span className="pill">
-              남은 시간 <b>{timeLeft}</b>초
+              정확도 <b>{accuracy}%</b>
             </span>
             <span className="pill">
-              최고 <b>{rhythmBest.challengeScore}</b>점
+              마디 <b>{measureNow}</b> / {currentStageDef.measures}
             </span>
             <div className="beat-lamps" aria-hidden="true">
               {[0, 1, 2, 3].map((b) => (
@@ -669,62 +1166,80 @@ export function RhythmGame({
             </div>
           </div>
 
-          <div className="board" ref={boardRef}>
-            <div className="lanes">
-              {LANES.map((_, li) => (
-                <div key={li} className={`lane${flashLane === li ? " flash" : ""}`}>
-                  {stars
-                    .filter((s) => s.lane === li)
-                    .map((s) => (
-                      <div
-                        key={s.id}
-                        className="falling"
-                        style={{
-                          background: LANES[li].color,
-                          top: "-56px",
-                          transform: `translateY(${s.y + 56}px)`
-                        }}
-                      >
-                        ★
-                      </div>
-                    ))}
-                </div>
-              ))}
-            </div>
-            <div className="hit-line" />
-            {judge && (
-              <div key={judge.seq} className="judge show" style={{ color: judge.color }}>
-                {judge.text}
-              </div>
-            )}
-            {boardOverlay.visible && (
-              <div className="board-msg">
-                <div>
-                  {boardOverlay.title}
-                  <small>{boardOverlay.sub}</small>
+          <div className="rhythm-highway-wrap" ref={wrapRef}>
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label="오른쪽에서 왼쪽으로 흐르는 리듬 박자 훈련 화면"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                acquireInput(`canvas:${e.pointerId}`, "right");
+              }}
+              onPointerUp={(e) => releaseInput(`canvas:${e.pointerId}`, "right")}
+              onPointerCancel={(e) => releaseInput(`canvas:${e.pointerId}`, "right")}
+            />
+            {overlay.visible && (
+              <div className="shoot-overlay">
+                <div className="box">
+                  <div className="big-note" aria-hidden="true">
+                    🥁
+                  </div>
+                  <h3>{overlay.title}</h3>
+                  <p>{overlay.sub}</p>
+                  <button type="button" className="big-btn sun" onClick={startHighway}>
+                    ▶ 리듬 시작! ({Math.round(currentStageDef.bpm * tempoScale)} BPM)
+                  </button>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="pads">
-            {LANES.map((lane, li) => (
-              <button
-                key={lane.name}
-                type="button"
-                className="pad"
-                style={{ background: lane.color }}
-                aria-label={`${lane.name} 버튼 (키보드 ${lane.keyHint})`}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  tapLane(li);
-                }}
-              >
-                {lane.name}
-                <small style={{ display: "block", fontSize: 11, opacity: 0.85 }}>{lane.keyHint}</small>
-              </button>
-            ))}
+          <div className="drum-pads">
+            <button
+              type="button"
+              className={`drum-pad left${leftPressed ? " pressed" : ""}`}
+              aria-label="왼손 리듬 패드 (키보드 F 또는 Space)"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                if (e.currentTarget.setPointerCapture) {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                }
+                acquireInput(`ptr:${e.pointerId}`, "left");
+              }}
+              onPointerUp={(e) => releaseInput(`ptr:${e.pointerId}`, "left")}
+              onPointerCancel={(e) => releaseInput(`ptr:${e.pointerId}`, "left")}
+            >
+              🥁 왼손 치기
+              <small>톡! 치거나 꾹~ 누르기 (F / Space)</small>
+            </button>
+
+            <button
+              type="button"
+              className={`drum-pad right${rightPressed ? " pressed" : ""}`}
+              aria-label="오른손 리듬 패드 (키보드 J 또는 Enter)"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                if (e.currentTarget.setPointerCapture) {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                }
+                acquireInput(`ptr:${e.pointerId}`, "right");
+              }}
+              onPointerUp={(e) => releaseInput(`ptr:${e.pointerId}`, "right")}
+              onPointerCancel={(e) => releaseInput(`ptr:${e.pointerId}`, "right")}
+            >
+              🥁 오른손 치기
+              <small>8분·16분음표는 양손 번갈아! (J / Enter)</small>
+            </button>
           </div>
+
           <p className="msg" aria-live="polite">
             {msg}
           </p>
@@ -747,7 +1262,7 @@ export function RhythmGame({
               </h3>
               <p>
                 {qScore >= 8
-                  ? "보너스 별 2개 추가! 음표와 쉼표 박자를 정확히 알고 있어요."
+                  ? "보너스 별 2개 추가! 16분음표부터 온쉼표까지 박자를 정확히 알고 있어요."
                   : "아주 잘했어요! 다시 풀면서 박자 감각을 더 키워보세요."}
               </p>
               <button type="button" className="big-btn sun" onClick={restartQuiz}>

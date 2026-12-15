@@ -127,6 +127,7 @@ export interface AppProgress {
     challengeCombo: number;
     melodyClears: Record<string, number>;
     beatQuizBest: number;
+    stageClears?: Record<number, { bestScore: number; bestAccuracy: number }>;
   };
   settings: AppSettings;
 }
