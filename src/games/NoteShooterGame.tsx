@@ -381,6 +381,19 @@ export function NoteShooterGame({
     };
   }, [fireBullets, pauseRun, selectAmmo]);
 
+  // Prevent browser long-press context menu on shooter canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const prevent = (e: Event) => e.preventDefault();
+    canvas.addEventListener("touchstart", prevent, { passive: false });
+    canvas.addEventListener("contextmenu", prevent);
+    return () => {
+      canvas.removeEventListener("touchstart", prevent);
+      canvas.removeEventListener("contextmenu", prevent);
+    };
+  }, []);
+
   // Main animation loop
   useEffect(() => {
     resizeCanvas();
@@ -1127,11 +1140,16 @@ export function NoteShooterGame({
         </span>
       </div>
 
-      <div className="shoot-wrap" ref={wrapRef}>
+      <div
+        className="shoot-wrap"
+        ref={wrapRef}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         <canvas
           ref={canvasRef}
           role="img"
           aria-label="우주에서 음표를 발사하는 게임 화면. 손가락으로 우주선을 좌우로 움직여요."
+          onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => {
             e.preventDefault();
             soundEngine.ensureAudio();

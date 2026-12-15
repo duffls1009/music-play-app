@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BLACK_KEYS, WHITE_NOTES } from "../data/musicTheory";
 
 interface PianoKeyboardProps {
@@ -26,6 +26,19 @@ export function PianoKeyboard({
 }: PianoKeyboardProps) {
   const [pressedWhite, setPressedWhite] = useState<Record<number, boolean>>({});
   const [pressedBlack, setPressedBlack] = useState<Record<number, boolean>>({});
+  const pianoRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = pianoRef.current;
+    if (!el) return;
+    const prevent = (e: Event) => e.preventDefault();
+    el.addEventListener("touchstart", prevent, { passive: false });
+    el.addEventListener("contextmenu", prevent);
+    return () => {
+      el.removeEventListener("touchstart", prevent);
+      el.removeEventListener("contextmenu", prevent);
+    };
+  }, []);
 
   useEffect(() => {
     if (flashKeys.length === 0) return;
@@ -68,9 +81,11 @@ export function PianoKeyboard({
   return (
     <div className="piano-zone">
       <div
+        ref={pianoRef}
         className={`piano${hideLabels ? " hide-labels" : ""}`}
         role="group"
         aria-label="피아노 건반"
+        onContextMenu={(e) => e.preventDefault()}
       >
         {WHITE_NOTES.map((n, i) => {
           const isPressed = Boolean(pressedWhite[i]);

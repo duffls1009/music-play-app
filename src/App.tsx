@@ -49,6 +49,7 @@ export function App() {
 
   const [mode, setMode] = useState<GameMode>("mole");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [screenLocked, setScreenLocked] = useState(false);
   const [starPop, setStarPop] = useState(false);
 
   // Shared piano states
@@ -97,6 +98,81 @@ export function App() {
   useEffect(() => {
     return () => bgmPlayer.stop();
   }, []);
+
+  // Prevent browser context menu / text selection inside the game stage during long presses
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const stopDefault = (e: Event) => e.preventDefault();
+    el.addEventListener("contextmenu", stopDefault, { capture: true });
+    el.addEventListener("selectstart", stopDefault);
+    return () => {
+      el.removeEventListener("contextmenu", stopDefault, { capture: true });
+      el.removeEventListener("selectstart", stopDefault);
+    };
+  }, [stageRef]);
+
+  // Play screen lock: lock mode bar, prevent global contextmenu, request fullscreen & wake lock
+  useEffect(() => {
+    const stopContext = (e: Event) => e.preventDefault();
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    let enteredFullscreen = false;
+
+    if (screenLocked) {
+      document.body.classList.add("play-locked");
+      window.addEventListener("contextmenu", stopContext, { capture: true });
+
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+      };
+      if (nav.wakeLock) {
+        nav.wakeLock
+          .request("screen")
+          .then((sentinel) => {
+            wakeLockSentinel = sentinel;
+          })
+          .catch(() => {
+            // ignore if unsupported or rejected
+          });
+      }
+
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement
+          .requestFullscreen()
+          .then(() => {
+            enteredFullscreen = true;
+          })
+          .catch(() => {
+            // ignore on iOS Safari / browsers without fullscreen API
+          });
+      }
+    } else {
+      document.body.classList.remove("play-locked");
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {
+          // ignore
+        });
+      }
+    }
+
+    const onFsChange = () => {
+      if (enteredFullscreen && !document.fullscreenElement) {
+        setScreenLocked(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+
+    return () => {
+      document.body.classList.remove("play-locked");
+      window.removeEventListener("contextmenu", stopContext, { capture: true });
+      document.removeEventListener("fullscreenchange", onFsChange);
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {
+          // ignore
+        });
+      }
+    };
+  }, [screenLocked]);
 
   // Sync theme attribute on <html>
   useEffect(() => {
@@ -238,6 +314,16 @@ export function App() {
 
           <button
             type="button"
+            className={`icon-pill${screenLocked ? " lock-on" : ""}`}
+            aria-pressed={screenLocked}
+            aria-label={screenLocked ? "화면 잠금 풀기" : "놀이 화면 잠그기"}
+            onClick={() => setScreenLocked((prev) => !prev)}
+          >
+            {screenLocked ? "🔓 잠금 풀기" : "🔒 화면 잠금"}
+          </button>
+
+          <button
+            type="button"
             className="icon-pill"
             aria-label="설정 및 내 기록 보기"
             onClick={() => setSettingsOpen(true)}
@@ -253,14 +339,16 @@ export function App() {
         </div>
       </header>
 
-      <nav className="modes" aria-label="게임 고르기">
+      <nav className={`modes${screenLocked ? " locked" : ""}`} aria-label="게임 고르기" aria-disabled={screenLocked}>
         {MODES.map((m) => (
           <button
             key={m.id}
             type="button"
+            disabled={screenLocked}
             className={`mode-btn${mode === m.id ? " active" : ""}`}
             data-mode={m.id}
             onClick={() => {
+              if (screenLocked) return;
               soundEngine.ensureAudio();
               setMode(m.id);
             }}
@@ -272,7 +360,12 @@ export function App() {
         ))}
       </nav>
 
-      <section className="stage" ref={stageRef}>
+      <section
+        className="stage"
+        ref={stageRef}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
+      >
         <FxLayer items={fxItems} />
 
         {mode === "mole" && (

@@ -52,6 +52,15 @@
 html,
 body {
   margin: 0;
+  overscroll-behavior-y: contain;
+}
+
+body.play-locked {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 body {
@@ -164,6 +173,12 @@ button {
   transform: scale(0.95);
 }
 
+.icon-pill.lock-on {
+  background: var(--coral);
+  border-color: var(--coral);
+  color: #fff;
+}
+
 .star-bank {
   display: flex;
   align-items: center;
@@ -206,6 +221,12 @@ button {
   grid-template-columns: repeat(6, 1fr);
   gap: 10px;
   margin-bottom: 14px;
+  transition: opacity 0.18s ease;
+}
+
+.modes.locked {
+  opacity: 0.42;
+  pointer-events: none;
 }
 
 .mode-btn {
@@ -347,6 +368,9 @@ button {
   padding: 20px 18px 18px;
   position: relative;
   overflow: hidden;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .panel h2 {
@@ -704,6 +728,7 @@ button {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   overflow: visible;
 }
 
@@ -995,6 +1020,10 @@ button {
   background: #0b1026;
   border: 3px solid #2b2f5e;
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .shoot-wrap canvas {
@@ -1005,6 +1034,8 @@ button {
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 .shoot-wrap canvas:active {
@@ -1596,8 +1627,10 @@ button {
   border-top: 14px solid var(--ink);
   overflow: hidden;
   background: var(--key);
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .wkey {
@@ -1613,6 +1646,9 @@ button {
   gap: 5px;
   padding: 0 0 12px;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   color: #1d2a4a;
 }
 
@@ -1883,6 +1919,10 @@ button {
   background: #171c3d;
   border: 3px solid #343a6b;
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .rhythm-highway-wrap canvas {
@@ -1892,6 +1932,8 @@ button {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   cursor: pointer;
 }
 
@@ -1900,6 +1942,7 @@ button {
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   margin-top: 12px;
+  touch-action: none;
 }
 
 .drum-pad {
@@ -1913,6 +1956,8 @@ button {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 

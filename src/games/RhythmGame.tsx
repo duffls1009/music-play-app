@@ -199,6 +199,8 @@ export function RhythmGame({
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const leftPadRef = useRef<HTMLButtonElement | null>(null);
+  const rightPadRef = useRef<HTMLButtonElement | null>(null);
   const quizStageRef = useRef<HTMLDivElement | null>(null);
 
   const activePointersRef = useRef<Set<string>>(new Set());
@@ -577,6 +579,25 @@ export function RhythmGame({
       window.removeEventListener("keyup", onKeyUp);
     };
   }, [acquireInput, releaseInput, subTab]);
+
+  // Prevent browser long-press context menu / selection on drum pads and highway canvas
+  useEffect(() => {
+    if (subTab !== "playalong") return;
+    const targets = [canvasRef.current, leftPadRef.current, rightPadRef.current].filter(
+      (el): el is HTMLButtonElement | HTMLCanvasElement => el !== null
+    );
+    const prevent = (e: Event) => e.preventDefault();
+    for (const el of targets) {
+      el.addEventListener("touchstart", prevent, { passive: false });
+      el.addEventListener("contextmenu", prevent);
+    }
+    return () => {
+      for (const el of targets) {
+        el.removeEventListener("touchstart", prevent);
+        el.removeEventListener("contextmenu", prevent);
+      }
+    };
+  }, [subTab]);
 
   // Visibility auto-pause & unmount cleanup
   useEffect(() => {
@@ -1166,11 +1187,16 @@ export function RhythmGame({
             </div>
           </div>
 
-          <div className="rhythm-highway-wrap" ref={wrapRef}>
+          <div
+            className="rhythm-highway-wrap"
+            ref={wrapRef}
+            onContextMenu={(e) => e.preventDefault()}
+          >
             <canvas
               ref={canvasRef}
               role="img"
               aria-label="오른쪽에서 왼쪽으로 흐르는 리듬 박자 훈련 화면"
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 acquireInput(`canvas:${e.pointerId}`, "right");
@@ -1196,9 +1222,11 @@ export function RhythmGame({
 
           <div className="drum-pads">
             <button
+              ref={leftPadRef}
               type="button"
               className={`drum-pad left${leftPressed ? " pressed" : ""}`}
               aria-label="왼손 리듬 패드 (키보드 F 또는 Space)"
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 if (e.currentTarget.setPointerCapture) {
@@ -1218,9 +1246,11 @@ export function RhythmGame({
             </button>
 
             <button
+              ref={rightPadRef}
               type="button"
               className={`drum-pad right${rightPressed ? " pressed" : ""}`}
               aria-label="오른손 리듬 패드 (키보드 J 또는 Enter)"
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={(e) => {
                 e.preventDefault();
                 if (e.currentTarget.setPointerCapture) {
