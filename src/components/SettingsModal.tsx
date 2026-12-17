@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { MOLE_LEVELS, SHOOT_STAGES } from "../data/musicTheory";
 import { SONGS } from "../data/songs";
+import { parseBackup } from "../store/useAppStore";
 import type { AppProgress, AppSettings, InstrumentTimbre, ShootFireMode, ThemeMode } from "../types/music";
 
 interface SettingsModalProps {
@@ -9,6 +10,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onResetProgress: () => void;
+  onImportProgress: (next: AppProgress) => void;
 }
 
 export function SettingsModal({
@@ -16,11 +18,76 @@ export function SettingsModal({
   progress,
   onClose,
   onUpdateSettings,
-  onResetProgress
+  onResetProgress,
+  onImportProgress
 }: SettingsModalProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [backupNote, setBackupNote] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    next: AppProgress;
+    stars: number;
+    exportedAt: string | null;
+  } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
+
+  const handleExport = () => {
+    try {
+      const payload = {
+        app: "piano-playroom",
+        type: "piano-playroom-backup",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        progress
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json"
+      });
+      const url = URL.createObjectURL(blob);
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(
+        d.getDate()
+      ).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(
+        d.getMinutes()
+      ).padStart(2, "0")}`;
+      const filename = `piano-playroom-backup-${stamp}.json`;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setBackupNote(`✓ 기록 파일을 저장했어요 · ${filename} (별 ${progress.totalStars}개)`);
+    } catch {
+      setBackupNote("파일을 만들지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
+    }
+  };
+
+  const handleFilePicked = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const json = JSON.parse(await file.text()) as unknown;
+      const next = parseBackup(json);
+      if (!next) {
+        setPendingImport(null);
+        setBackupNote("이 파일에서는 피아노 놀이방 기록을 찾지 못했어요.");
+        return;
+      }
+      const exportedAt =
+        json && typeof json === "object" && typeof (json as { exportedAt?: unknown }).exportedAt === "string"
+          ? ((json as { exportedAt: string }).exportedAt)
+          : null;
+      setBackupNote(null);
+      setPendingImport({ next, stars: next.totalStars, exportedAt });
+    } catch {
+      setPendingImport(null);
+      setBackupNote("JSON 파일을 읽지 못했어요. 백업 파일이 맞는지 확인해 주세요.");
+    }
+  };
 
   const { settings } = progress;
   const moleCount = Object.keys(progress.moleCleared).length;
@@ -204,6 +271,102 @@ export function SettingsModal({
               ))}
             </div>
           </div>
+          <div className="setting-row">
+            <span>연습 모드 (두더지·슈팅)</span>
+            <div className="seg">
+              <button
+                type="button"
+                className={settings.practiceMode ? "active" : ""}
+                onClick={() => onUpdateSettings({ practiceMode: true })}
+              >
+                켜기
+              </button>
+              <button
+                type="button"
+                className={!settings.practiceMode ? "active" : ""}
+                onClick={() => onUpdateSettings({ practiceMode: false })}
+              >
+                끄기
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <span>아무 건반 모드 (동요 입문)</span>
+            <div className="seg">
+              <button
+                type="button"
+                className={settings.anyKeyMode ? "active" : ""}
+                onClick={() => onUpdateSettings({ anyKeyMode: true })}
+              >
+                켜기
+              </button>
+              <button
+                type="button"
+                className={!settings.anyKeyMode ? "active" : ""}
+                onClick={() => onUpdateSettings({ anyKeyMode: false })}
+              >
+                끄기
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <h3>기록 백업 &amp; 복원</h3>
+          <p style={{ margin: "0 0 8px", fontSize: 12.5, color: "var(--sub)", lineHeight: 1.45 }}>
+            별·클리어한 단계·최고 점수·도감·미션·설정을 JSON 파일 하나로 저장해 두고, 다른 기기나
+            새로 설치한 앱에서 그대로 되살릴 수 있어요.
+          </p>
+          <div className="row">
+            <button type="button" className="ghost-btn" onClick={handleExport}>
+              ⬇ 기록 파일로 저장(백업)
+            </button>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => fileRef.current?.click()}
+            >
+              ⬆ 기록 파일에서 복원
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              style={{ display: "none" }}
+              onChange={handleFilePicked}
+            />
+          </div>
+
+          {pendingImport && (
+            <div className="row" style={{ marginTop: 10, alignItems: "center" }}>
+              <span style={{ fontSize: 13.5, fontWeight: 700 }}>
+                이 파일로 지금 기록을 바꿀까요? (별 {pendingImport.stars}개
+                {pendingImport.exportedAt
+                  ? ` · ${new Date(pendingImport.exportedAt).toLocaleString("ko-KR")} 저장`
+                  : ""}
+                )
+              </span>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => {
+                  onImportProgress(pendingImport.next);
+                  setBackupNote(`✓ 기록을 복원했어요 (별 ${pendingImport.stars}개)`);
+                  setPendingImport(null);
+                }}
+              >
+                네, 복원할래요
+              </button>
+              <button type="button" className="ghost-btn" onClick={() => setPendingImport(null)}>
+                취소
+              </button>
+            </div>
+          )}
+
+          {backupNote && (
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "var(--sub)" }}>{backupNote}</p>
+          )}
         </div>
 
         <div className="settings-section" style={{ borderBottom: "none", paddingBottom: 0 }}>

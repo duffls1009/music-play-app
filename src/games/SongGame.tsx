@@ -10,6 +10,9 @@ export interface SongGameHandle {
 
 interface SongGameProps {
   songsCleared: Record<string, number>;
+  anyKeyMode: boolean;
+  onToggleAnyKey: () => void;
+  initialSongId?: string;
   onAddStars: (n: number) => void;
   onRecordClear: (songId: string) => void;
   onQuestEvent?: (questId: string) => void;
@@ -18,6 +21,20 @@ interface SongGameProps {
   onShakeKey: (key: number) => void;
   onFloatNote: (el: HTMLElement | null, color: string) => void;
   onBurst: (el: HTMLElement | null) => void;
+}
+
+function findSongIndex(songRef?: string): number {
+  if (!songRef) return 0;
+  const wanted = songRef.trim().toLowerCase();
+  const byId = SONGS.findIndex((s) => s.id.toLowerCase() === wanted);
+  if (byId >= 0) return byId;
+  const byTitle = SONGS.findIndex((s) => s.title.toLowerCase().includes(wanted));
+  if (byTitle >= 0) return byTitle;
+  const asNumber = Number(wanted);
+  if (Number.isInteger(asNumber) && asNumber >= 1 && asNumber <= SONGS.length) {
+    return asNumber - 1;
+  }
+  return 0;
 }
 
 function beatBadge(beat: number): string {
@@ -31,6 +48,9 @@ function beatBadge(beat: number): string {
 export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongGame(
   {
     songsCleared,
+    anyKeyMode,
+    onToggleAnyKey,
+    initialSongId,
     onAddStars,
     onRecordClear,
     onQuestEvent,
@@ -42,7 +62,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
   },
   ref
 ) {
-  const [songIdx, setSongIdx] = useState(0);
+  const [songIdx, setSongIdx] = useState(() => findSongIndex(initialSongId));
   const [pos, setPos] = useState(0);
   const [tempoScale, setTempoScale] = useState<0.75 | 1 | 1.25>(1);
   const [demoStep, setDemoStep] = useState<number | null>(null);
@@ -52,6 +72,8 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
 
   const demoTimerRef = useRef<number | null>(null);
   const demoActiveRef = useRef(false);
+  const anyKeyRef = useRef(anyKeyMode);
+  anyKeyRef.current = anyKeyMode;
 
   const currentSong = SONGS[songIdx];
   const notes = currentSong.notes;
@@ -125,16 +147,21 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
 
   const handleKeyPress = useCallback(
     (i: number, el: HTMLButtonElement | null) => {
-      soundEngine.playWhiteNote(i);
-      onFloatNote(el, WHITE_NOTES[i].color);
+      const expected = notes[pos]?.note;
+      const anyKey =
+        anyKeyRef.current && !finished && !demoActiveRef.current && typeof expected === "number";
+      // 아무 건반 모드: 어떤 건반을 눌러도 차례의 올바른 음이 연주된다
+      const playedIdx = anyKey && expected !== undefined ? expected : i;
+      soundEngine.playWhiteNote(playedIdx);
+      onFloatNote(el, WHITE_NOTES[playedIdx].color);
+      if (anyKey) onFlashKeys([playedIdx]);
 
       if (demoActiveRef.current) return;
       if (finished) {
         setMsg("노래를 완성했어요! 다른 동요도 골라볼까요?");
         return;
       }
-      const expected = notes[pos]?.note;
-      if (i === expected) {
+      if (i === expected || anyKey) {
         const nextPos = pos + 1;
         setPos(nextPos);
         if (nextPos >= notes.length) {
@@ -155,7 +182,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
         setMsg(`괜찮아요. 반짝이는 ${WHITE_NOTES[expected].name} 건반을 눌러보세요.`);
       }
     },
-    [currentSong.id, finished, notes, onAddStars, onBurst, onFloatNote, onQuestEvent, onRecordClear, onShakeKey, pos]
+    [currentSong.id, finished, notes, onAddStars, onBurst, onFlashKeys, onFloatNote, onQuestEvent, onRecordClear, onShakeKey, pos]
   );
 
   useImperativeHandle(ref, () => ({ handleKeyPress }), [handleKeyPress]);
@@ -176,14 +203,33 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
             반짝이는 건반을 순서대로 누르면 노래가 완성돼요! ({SONGS.length}곡 수록)
           </p>
         </div>
-        <button
-          type="button"
-          className="ghost-btn"
-          onClick={() => setShowMiniStaff((prev) => !prev)}
-        >
-          {showMiniStaff ? "악보 숨기기" : "악보 함께 보기"}
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className={`ghost-btn${anyKeyMode ? " active-pill" : ""}`}
+            aria-pressed={anyKeyMode}
+            onClick={() => {
+              soundEngine.ensureAudio();
+              onToggleAnyKey();
+            }}
+          >
+            {anyKeyMode ? "🐣 아무 건반 모드 켜짐" : "🐣 아무 건반 모드"}
+          </button>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => setShowMiniStaff((prev) => !prev)}
+          >
+            {showMiniStaff ? "악보 숨기기" : "악보 함께 보기"}
+          </button>
+        </div>
       </div>
+
+      {anyKeyMode && (
+        <p className="msg" style={{ marginTop: 0 }}>
+          🐣 아무 건반 모드: 어느 건반을 눌러도 차례의 바른 음이 나와요. 첫 성공의 기쁨을 맛볼 때 좋아요!
+        </p>
+      )}
 
       <div className="chips song-chips" role="group" aria-label="동요 고르기">
         {SONGS.map((s, idx) => {

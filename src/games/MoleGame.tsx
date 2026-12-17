@@ -9,6 +9,9 @@ import type { MasteryEntry, StaffNote } from "../types/music";
 interface MoleGameProps {
   clearedMap: Record<number, { bestScore: number; clears: number }>;
   noteMastery?: Record<string, MasteryEntry>;
+  practiceMode: boolean;
+  onTogglePractice: () => void;
+  initialLevel?: number;
   onAddStars: (n: number) => void;
   onRecordClear: (level: number, score: number) => void;
   onNoteResult?: (noteKey: string, correct: boolean) => void;
@@ -39,34 +42,42 @@ const CATCH_PRAISES = [
 export function MoleGame({
   clearedMap,
   noteMastery,
+  practiceMode,
+  onTogglePractice,
+  initialLevel,
   onAddStars,
   onRecordClear,
   onNoteResult,
   onQuestEvent,
   onBurst
 }: MoleGameProps) {
-  const [levelNum, setLevelNum] = useState(1);
+  const startLevel =
+    initialLevel && initialLevel >= 1 && initialLevel <= MOLE_LEVELS.length ? initialLevel : 1;
+  const [levelNum, setLevelNum] = useState(startLevel);
   const [running, setRunning] = useState(false);
   const [score, setScore] = useState(0);
   const [caught, setCaught] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [target, setTarget] = useState<StaffNote>(() => MOLE_LEVELS[0].pool[0]);
+  const [target, setTarget] = useState<StaffNote>(() => MOLE_LEVELS[startLevel - 1].pool[0]);
   const [revealName, setRevealName] = useState<string | null>(null);
   const [holes, setHoles] = useState<HoleState[]>(EMPTY_HOLES);
   const [msg, setMsg] = useState(
-    `레벨 1 · ${MOLE_LEVELS[0].desc} · ${MOLE_LEVELS[0].goal}마리 잡으면 성공!`
+    `레벨 ${startLevel} · ${MOLE_LEVELS[startLevel - 1].desc} · ${MOLE_LEVELS[startLevel - 1].goal}마리 잡으면 성공!`
   );
   const [showNextBtn, setShowNextBtn] = useState(false);
 
   const runningRef = useRef(false);
   const lockedRef = useRef(false);
   const lastNameRef = useRef<string | null>(null);
-  const targetRef = useRef<StaffNote>(MOLE_LEVELS[0].pool[0]);
+  const targetRef = useRef<StaffNote>(MOLE_LEVELS[startLevel - 1].pool[0]);
   const scoreRef = useRef(0);
   const caughtRef = useRef(0);
   const comboRef = useRef(0);
-  const levelRef = useRef(1);
+  const levelRef = useRef(startLevel);
   const timersRef = useRef<number[]>([]);
+
+  const practiceRef = useRef(practiceMode);
+  practiceRef.current = practiceMode;
 
   const skyRef = useRef<HTMLDivElement | null>(null);
   const noteMasteryRef = useRef(noteMastery);
@@ -186,18 +197,27 @@ export function MoleGame({
 
       setMsg("악보를 보고 같은 계이름 두더지를 잡아요!");
 
+      const practice = practiceRef.current;
+      const showMs = practice ? Math.max(lv.showMs * 2.2, lv.showMs + 2600) : lv.showMs;
+
       schedule(() => {
         if (!runningRef.current || lockedRef.current) return;
-        onNoteResult?.(makeStaffNoteKey(note), false);
         setRevealName(note.name);
         setHoles(EMPTY_HOLES);
-        comboRef.current = 0;
-        setCombo(0);
-        setMsg(`두더지가 숨었어요! 방금 음은 '${note.name}'였어요.`);
-        schedule(() => spawnMoles(lvNum), 760);
-      }, lv.showMs);
+        if (practice) {
+          // 연습 모드: 시간 초과를 '틀림'으로 기록하지 않고 콤보도 그대로 둔다
+          setMsg(`방금 음은 '${note.name}'였어요. 천천히 다시 찾아볼까요?`);
+          schedule(() => spawnMoles(lvNum), 900);
+        } else {
+          onNoteResult?.(makeStaffNoteKey(note), false);
+          comboRef.current = 0;
+          setCombo(0);
+          setMsg(`두더지가 숨었어요! 방금 음은 '${note.name}'였어요.`);
+          schedule(() => spawnMoles(lvNum), 760);
+        }
+      }, showMs);
     },
-    [pickTarget, schedule]
+    [pickTarget, schedule, onNoteResult]
   );
 
   const selectLevel = useCallback(
@@ -291,6 +311,18 @@ export function MoleGame({
           spawnMoles(levelRef.current);
         }, 680);
       }
+    } else if (practiceRef.current) {
+      // 연습 모드: 점수·콤보·오답 기록 없이 다시 볼 기회를 준다
+      soundEngine.playWrong();
+      setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, wrong: true } : h)));
+      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${currentTarget.name}'를 천천히 찾아봐요.`);
+      schedule(() => {
+        setHoles((prev) =>
+          prev.map((h, i) =>
+            i === idx && h.wrong ? { ...h, wrong: false } : h
+          )
+        );
+      }, 520);
     } else {
       comboRef.current = 0;
       const nextScore = Math.max(0, scoreRef.current - 20);
@@ -324,6 +356,17 @@ export function MoleGame({
         <div className="row">
           <button
             type="button"
+            className={`ghost-btn${practiceMode ? " active-pill" : ""}`}
+            aria-pressed={practiceMode}
+            onClick={() => {
+              soundEngine.ensureAudio();
+              onTogglePractice();
+            }}
+          >
+            {practiceMode ? "🌱 연습 모드 켜짐" : "🌱 연습 모드"}
+          </button>
+          <button
+            type="button"
             className="ghost-btn"
             onClick={() => {
               soundEngine.ensureAudio();
@@ -338,6 +381,12 @@ export function MoleGame({
           </button>
         </div>
       </div>
+
+      {practiceMode && (
+        <p className="msg" style={{ marginTop: 0 }}>
+          🌱 연습 모드: 두더지가 훨씬 오래 머물고, 틀려도 점수가 줄지 않아요. 천천히 찾아보세요!
+        </p>
+      )}
 
       <div className="level-grid" role="group" aria-label="레벨 고르기">
         {MOLE_LEVELS.map((item) => {

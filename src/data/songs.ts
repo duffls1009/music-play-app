@@ -24,20 +24,20 @@ export const SONGS: SongDef[] = [
     ]
   },
   {
-    id: "schoolbell",
-    title: "학교종이 땡땡땡",
-    subtitle: "솔·라·미·레·도 연습하기 딱 좋아요",
-    bpm: 108,
+    id: "marylamb",
+    title: "메리의 어린 양",
+    subtitle: "미·레·도·솔 네 음으로 시작하는 첫 동요 (1830년대 미국 전래)",
+    bpm: 100,
     timeSig: "4/4",
     notes: [
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 5, beat: 1 }, { note: 5, beat: 1 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 2 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 1 }, { note: 2, beat: 1 },
-      { note: 1, beat: 3 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 5, beat: 1 }, { note: 5, beat: 1 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 2 },
-      { note: 4, beat: 1 }, { note: 2, beat: 1 }, { note: 1, beat: 1 }, { note: 2, beat: 1 },
-      { note: 0, beat: 3 }
+      { note: 2, beat: 1 }, { note: 1, beat: 1 }, { note: 0, beat: 1 }, { note: 1, beat: 1 },
+      { note: 2, beat: 1 }, { note: 2, beat: 1 }, { note: 2, beat: 2 },
+      { note: 1, beat: 1 }, { note: 1, beat: 1 }, { note: 1, beat: 2 },
+      { note: 2, beat: 1 }, { note: 4, beat: 1 }, { note: 4, beat: 2 },
+      { note: 2, beat: 1 }, { note: 1, beat: 1 }, { note: 0, beat: 1 }, { note: 1, beat: 1 },
+      { note: 2, beat: 1 }, { note: 2, beat: 1 }, { note: 2, beat: 1 }, { note: 2, beat: 1 },
+      { note: 1, beat: 1 }, { note: 1, beat: 1 }, { note: 2, beat: 1 }, { note: 1, beat: 1 },
+      { note: 0, beat: 4 }
     ]
   },
   {
@@ -75,26 +75,27 @@ export const SONGS: SongDef[] = [
     ]
   },
   {
-    id: "threebears",
-    title: "곰 세 마리",
-    subtitle: "신나는 8분음표 + 높은 도 점프!",
-    bpm: 112,
+    id: "ohsusanna",
+    title: "오! 수재너",
+    subtitle: "경쾌한 8분음표 · 도~라 넓은 음역 (스티븐 포스터, 1848)",
+    bpm: 108,
     timeSig: "4/4",
     notes: [
-      { note: 0, beat: 1 }, { note: 0, beat: 0.5 }, { note: 0, beat: 0.5 }, { note: 0, beat: 1 }, { note: 0, beat: 1 },
-      { note: 2, beat: 1 }, { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 1 }, { note: 0, beat: 1 },
-      { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 1 },
-      { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 1 },
-      { note: 0, beat: 1 }, { note: 0, beat: 1 }, { note: 0, beat: 2 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 1 }, { note: 0, beat: 1 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 4, beat: 2 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 1 }, { note: 0, beat: 1 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 4, beat: 2 },
-      { note: 4, beat: 1 }, { note: 4, beat: 1 }, { note: 2, beat: 1 }, { note: 0, beat: 1 },
-      { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 },
-      { note: 5, beat: 1 }, { note: 4, beat: 1 },
-      { note: 7, beat: 1 }, { note: 4, beat: 1 }, { note: 7, beat: 1 }, { note: 4, beat: 1 },
-      { note: 2, beat: 1 }, { note: 1, beat: 1 }, { note: 0, beat: 2 }
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 4, beat: 0.5 },
+      { note: 4, beat: 0.5 }, { note: 5, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 1, beat: 0.5 }, { note: 0, beat: 1.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 4, beat: 0.5 },
+      { note: 4, beat: 0.5 }, { note: 5, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 1, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 0, beat: 1 },
+      { note: 3, beat: 0.5 }, { note: 3, beat: 0.5 }, { note: 5, beat: 0.5 }, { note: 5, beat: 0.5 },
+      { note: 5, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 3.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 4, beat: 0.5 },
+      { note: 4, beat: 0.5 }, { note: 5, beat: 0.5 }, { note: 4, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 0, beat: 0.5 }, { note: 1, beat: 0.5 }, { note: 2, beat: 0.5 }, { note: 2, beat: 0.5 },
+      { note: 1, beat: 0.5 }, { note: 0, beat: 1.5 }
     ]
   },
   {

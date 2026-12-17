@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { evaluateBadges, getTodayKey, getYesterdayKey } from "../data/learningMeta";
 import type { AppProgress, AppSettings, MasteryEntry, NoteSymbolId } from "../types/music";
 
-const STORAGE_KEY = "piano_playroom_v1";
+export const STORAGE_KEY = "piano_playroom_v1";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   muted: false,
@@ -12,8 +12,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shootFireMode: "smart",
   theme: "auto",
   bgmEnabled: true,
-  bgmVolume: 0.45
+  bgmVolume: 0.45,
+  practiceMode: false,
+  anyKeyMode: false
 };
+
+/**
+ * 저작권 안전 정비로 교체된 곡의 옛 id → 새 id.
+ * 이미 기기에 저장된 기록이 사라지지 않도록 불러올 때 옮겨 담는다.
+ */
+const LEGACY_SONG_IDS: Record<string, string> = {
+  schoolbell: "marylamb",
+  threebears: "ohsusanna"
+};
+
+function migrateSongKeys(map: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(map)) {
+    const nextKey = LEGACY_SONG_IDS[key] ?? key;
+    out[nextKey] = Math.max(out[nextKey] ?? 0, value);
+  }
+  return out;
+}
 
 export function createInitialProgress(): AppProgress {
   return {
@@ -48,12 +68,14 @@ export function createInitialProgress(): AppProgress {
   };
 }
 
-function loadProgress(): AppProgress {
+/**
+ * 저장된 값(또는 백업 파일의 progress)을 안전한 AppProgress로 다듬는다.
+ * 없는 항목은 기본값으로 채우고, 형식이 어긋난 값은 버린다.
+ */
+export function sanitizeProgress(input?: Partial<AppProgress> | null): AppProgress {
   const base = createInitialProgress();
+  const parsed: Partial<AppProgress> = input ?? {};
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<AppProgress>;
     const today = getTodayKey();
     const sameDay = parsed.daily?.date === today;
 
@@ -66,7 +88,9 @@ function loadProgress(): AppProgress {
         "7": parsed.earBest?.["7"] ?? 0,
         "8": parsed.earBest?.["8"] ?? 0
       },
-      songsCleared: parsed.songsCleared && typeof parsed.songsCleared === "object" ? parsed.songsCleared : {},
+      songsCleared: migrateSongKeys(
+        parsed.songsCleared && typeof parsed.songsCleared === "object" ? parsed.songsCleared : {}
+      ),
       rhythmBest: {
         challengeScore: parsed.rhythmBest?.challengeScore ?? 0,
         challengeCombo: parsed.rhythmBest?.challengeCombo ?? 0,
@@ -106,6 +130,38 @@ function loadProgress(): AppProgress {
   } catch {
     return base;
   }
+}
+
+function loadProgress(): AppProgress {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialProgress();
+    return sanitizeProgress(JSON.parse(raw) as Partial<AppProgress>);
+  } catch {
+    return createInitialProgress();
+  }
+}
+
+/**
+ * 백업 JSON(기록 파일)을 읽어 AppProgress로 바꾼다.
+ * `{ progress: {...} }` 묶음과 AppProgress 원본 둘 다 받아들인다.
+ * 알아볼 수 없는 파일이면 null.
+ */
+export function parseBackup(raw: unknown): AppProgress | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const candidate =
+    obj.progress && typeof obj.progress === "object" && !Array.isArray(obj.progress)
+      ? (obj.progress as Partial<AppProgress>)
+      : (obj as Partial<AppProgress>);
+  const looksLikeRecord =
+    "totalStars" in candidate ||
+    "moleCleared" in candidate ||
+    "shootCleared" in candidate ||
+    "songsCleared" in candidate ||
+    "mastery" in candidate;
+  if (!looksLikeRecord) return null;
+  return sanitizeProgress(candidate);
 }
 
 function bumpStreak(streak: AppProgress["streak"]): AppProgress["streak"] {
@@ -372,6 +428,11 @@ export function useAppStore() {
     }));
   }, []);
 
+  /** 백업 파일로 기록을 통째로 바꿔 넣는다(설정도 파일 값으로). */
+  const importProgress = useCallback((next: AppProgress) => {
+    setProgress({ ...next, unlockedBadges: evaluateBadges(next) });
+  }, []);
+
   return {
     progress,
     addStars,
@@ -388,6 +449,7 @@ export function useAppStore() {
     recordQuestProgress,
     claimDailyQuest,
     updateSettings,
-    resetProgress
+    resetProgress,
+    importProgress
   };
 }

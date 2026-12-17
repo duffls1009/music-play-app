@@ -114,6 +114,10 @@ export interface AppSettings {
   theme: ThemeMode;
   bgmEnabled: boolean;
   bgmVolume: number;
+  /** 유치부·입문용 연습 모드: 두더지·슈팅 게임이 느려지고 실수 패널티가 사라져요. */
+  practiceMode: boolean;
+  /** 동요 따라 치기의 '아무 건반 모드': 어떤 건반을 눌러도 차례 음이 연주되며 진행돼요. */
+  anyKeyMode: boolean;
 }
 
 export interface MasteryEntry {

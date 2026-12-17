@@ -35,6 +35,53 @@ const PIANO_HINTS: Record<"ear" | "song" | "free", string> = {
   free: "건반을 톡톡 눌러보세요. 검은 건반도 소리가 나요! (키보드 A S D F G H J K)"
 };
 
+/**
+ * 선생님이 링크/QR로 숙제를 지정할 때 쓰는 주소 파라미터.
+ *   ?game=mole&level=7   ?game=shoot&stage=2   ?game=song&song=ohsusanna
+ * `?level=7` 만 있으면 두더지, `?song=id` 만 있으면 동요로 바로 열린다.
+ */
+const GAME_ALIASES: Record<string, GameMode> = {
+  mole: "mole",
+  두더지: "mole",
+  두더지잡기: "mole",
+  shoot: "shoot",
+  슈팅: "shoot",
+  note: "shoot",
+  ear: "ear",
+  청음: "ear",
+  소리: "ear",
+  song: "song",
+  동요: "song",
+  rhythm: "rhythm",
+  리듬: "rhythm",
+  free: "free",
+  자유: "free",
+  자유연주: "free"
+};
+
+interface LaunchParams {
+  mode: GameMode | null;
+  moleLevel?: number;
+  shootStage?: number;
+  songId?: string;
+}
+
+function parseLaunchParams(): LaunchParams {
+  if (typeof window === "undefined") return { mode: null };
+  const params = new URLSearchParams(window.location.search);
+  const rawGame = (params.get("game") ?? params.get("mode") ?? "").trim().toLowerCase();
+  const alias = GAME_ALIASES[rawGame] ?? null;
+
+  const levelRaw = (params.get("level") ?? "").trim();
+  const moleLevel = /^\d+$/.test(levelRaw) ? Number(levelRaw) : undefined;
+  const stageRaw = (params.get("stage") ?? "").trim();
+  const shootStage = /^\d+$/.test(stageRaw) ? Number(stageRaw) : undefined;
+  const songId = params.get("song")?.trim() || undefined;
+
+  const mode = alias ?? (moleLevel ? "mole" : shootStage ? "shoot" : songId ? "song" : null);
+  return { mode, moleLevel, shootStage, songId };
+}
+
 export function App() {
   const {
     progress,
@@ -50,10 +97,24 @@ export function App() {
     recordQuestProgress,
     claimDailyQuest,
     updateSettings,
-    resetProgress
+    resetProgress,
+    importProgress
   } = useAppStore();
 
-  const [mode, setMode] = useState<GameMode>("mole");
+  const [launch] = useState<LaunchParams>(() => parseLaunchParams());
+  const [mode, setMode] = useState<GameMode>(() => launch.mode ?? "mole");
+  // 링크로 지정된 레벨·단계·곡은 처음 한 번만 적용한다
+  const [launchTarget, setLaunchTarget] = useState<{
+    moleLevel?: number;
+    shootStage?: number;
+    songId?: string;
+  }>(() => ({
+    moleLevel: launch.moleLevel,
+    shootStage: launch.shootStage,
+    songId:
+      launch.songId ??
+      (launch.mode === "song" && launch.moleLevel ? String(launch.moleLevel) : undefined)
+  }));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [growthOpen, setGrowthOpen] = useState(false);
   const [growthTab, setGrowthTab] = useState<GrowthTab>("missions");
@@ -62,6 +123,11 @@ export function App() {
   const [starPop, setStarPop] = useState(false);
 
   const prevBadgesRef = useRef<string[]>(progress.unlockedBadges);
+
+  useEffect(() => {
+    if (!launchTarget.moleLevel && !launchTarget.shootStage && !launchTarget.songId) return;
+    setLaunchTarget({ moleLevel: undefined, shootStage: undefined, songId: undefined });
+  }, [launchTarget]);
 
   // Shared piano states
   const [earDimAfter, setEarDimAfter] = useState<number | null>(5);
@@ -489,6 +555,11 @@ export function App() {
           <MoleGame
             clearedMap={progress.moleCleared}
             noteMastery={progress.mastery.notes}
+            practiceMode={progress.settings.practiceMode}
+            onTogglePractice={() =>
+              updateSettings({ practiceMode: !progress.settings.practiceMode })
+            }
+            initialLevel={launchTarget.moleLevel}
             onAddStars={handleAddStars}
             onRecordClear={recordMoleClear}
             onNoteResult={recordNoteMastery}
@@ -501,6 +572,11 @@ export function App() {
           <NoteShooterGame
             fireMode={progress.settings.shootFireMode}
             onChangeFireMode={(shootFireMode) => updateSettings({ shootFireMode })}
+            practiceMode={progress.settings.practiceMode}
+            onTogglePractice={() =>
+              updateSettings({ practiceMode: !progress.settings.practiceMode })
+            }
+            initialStage={launchTarget.shootStage}
             onAddStars={handleAddStars}
             onRecordResult={recordShootResult}
             onSymbolResult={recordSymbolMastery}
@@ -526,6 +602,9 @@ export function App() {
           <SongGame
             ref={songRef}
             songsCleared={progress.songsCleared}
+            anyKeyMode={progress.settings.anyKeyMode}
+            onToggleAnyKey={() => updateSettings({ anyKeyMode: !progress.settings.anyKeyMode })}
+            initialSongId={launchTarget.songId}
             onAddStars={handleAddStars}
             onRecordClear={recordSongClear}
             onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
@@ -602,6 +681,7 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onResetProgress={resetProgress}
+        onImportProgress={importProgress}
       />
     </div>
   );

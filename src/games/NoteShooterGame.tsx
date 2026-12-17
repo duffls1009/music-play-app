@@ -8,6 +8,9 @@ import type { NoteSymbolId, ShootFireMode, ShootLabelMode } from "../types/music
 interface NoteShooterGameProps {
   fireMode: ShootFireMode;
   onChangeFireMode: (mode: ShootFireMode) => void;
+  practiceMode: boolean;
+  onTogglePractice: () => void;
+  initialStage?: number;
   onAddStars: (n: number) => void;
   onRecordResult: (stage: number, score: number, combo: number) => void;
   onSymbolResult?: (id: NoteSymbolId, correct: boolean) => void;
@@ -97,13 +100,19 @@ function roundedRect(
 export function NoteShooterGame({
   fireMode,
   onChangeFireMode,
+  practiceMode,
+  onTogglePractice,
+  initialStage,
   onAddStars,
   onRecordResult,
   onSymbolResult,
   onQuestEvent
 }: NoteShooterGameProps) {
-  const [stageNum, setStageNum] = useState(1);
-  const [ammo, setAmmo] = useState<NoteSymbolId>("quarter");
+  const startStage =
+    initialStage && initialStage >= 1 && initialStage <= SHOOT_STAGES.length ? initialStage : 1;
+  const startStageDef = SHOOT_STAGES[startStage - 1];
+  const [stageNum, setStageNum] = useState(startStage);
+  const [ammo, setAmmo] = useState<NoteSymbolId>(startStageDef.pool[0]);
   const [labelMode, setLabelMode] = useState<ShootLabelMode>("name");
   const [hud, setHud] = useState({
     score: 0,
@@ -122,8 +131,8 @@ export function NoteShooterGame({
     action: OverlayAction;
   }>({
     visible: true,
-    title: "1단계 · 같은 음표를 발사해요!",
-    text: SHOOT_STAGES[0].desc,
+    title: `${startStageDef.chip} · ${startStageDef.sub}`,
+    text: startStageDef.desc,
     btnText: "▶ 발사 시작!",
     action: "start"
   });
@@ -136,6 +145,8 @@ export function NoteShooterGame({
 
   const fireModeRef = useRef<ShootFireMode>(fireMode);
   fireModeRef.current = fireMode;
+  const practiceRef = useRef(practiceMode);
+  practiceRef.current = practiceMode;
   const labelModeRef = useRef<ShootLabelMode>(labelMode);
   labelModeRef.current = labelMode;
   const onSymbolResultRef = useRef(onSymbolResult);
@@ -144,7 +155,7 @@ export function NoteShooterGame({
   onQuestEventRef.current = onQuestEvent;
 
   const stateRef = useRef({
-    stage: 1,
+    stage: startStage,
     running: false,
     paused: false,
     finishing: null as null | "clear" | "over",
@@ -154,7 +165,7 @@ export function NoteShooterGame({
     best: 0,
     hits: 0,
     hearts: 3,
-    ammo: "quarter" as NoteSymbolId,
+    ammo: startStageDef.pool[0] as NoteSymbolId,
     enemies: [] as Enemy[],
     bullets: [] as Bullet[],
     particles: [] as Particle[],
@@ -436,6 +447,13 @@ export function NoteShooterGame({
     const loseHeart = (reason: string, now: number) => {
       const s = stateRef.current;
       if (s.finishing) return;
+      if (practiceRef.current) {
+        // 연습 모드: 하트가 닳지 않고 콤보도 그대로
+        s.hurtUntil = now + 240;
+        setMsg(`${reason} 괜찮아요, 연습 모드라 하트는 그대로예요.`);
+        syncHud();
+        return;
+      }
       s.hearts = Math.max(0, s.hearts - 1);
       s.combo = 0;
       s.hurtUntil = now + 420;
@@ -486,7 +504,7 @@ export function NoteShooterGame({
         y: -52,
         w: ew,
         h: ew * 1.05,
-        speed: (st.speed + Math.random() * 18) * (big ? 0.8 : 1),
+        speed: (st.speed + Math.random() * 18) * (big ? 0.8 : 1) * (practiceRef.current ? 0.42 : 1),
         phase: Math.random() * Math.PI * 2,
         shakeUntil: 0,
         flashUntil: 0
@@ -543,11 +561,13 @@ export function NoteShooterGame({
       const s = stateRef.current;
       const meta = getSymbolMeta(e.type);
       if (bullet.type !== e.type) {
-        s.combo = 0;
+        if (!practiceRef.current) {
+          s.combo = 0;
+          onSymbolResultRef.current?.(e.type, false);
+        }
         e.shakeUntil = now + 360;
         e.flashUntil = now + 150;
         soundEngine.playWrong();
-        onSymbolResultRef.current?.(e.type, false);
         explode(bullet.x, bullet.y, "#c9d2ff", 5);
         setMsg(`앗, 저건 ${meta.name}예요! 아래에서 ${meta.name}를 골라요.`);
         syncHud();
@@ -617,7 +637,7 @@ export function NoteShooterGame({
         const st = SHOOT_STAGES[s.stage - 1];
         if (s.spawnIn <= 0 && s.enemies.length < s.stage + 4) {
           spawnEnemy();
-          s.spawnIn = st.spawnMs * (0.85 + Math.random() * 0.3);
+          s.spawnIn = st.spawnMs * (0.85 + Math.random() * 0.3) * (practiceRef.current ? 1.8 : 1);
         }
 
         const fMode = fireModeRef.current;
@@ -670,6 +690,7 @@ export function NoteShooterGame({
         }
         if (
           !s.finishing &&
+          !practiceRef.current &&
           now > s.invulnUntil &&
           Math.abs(e.x + e.dx - s.shipX) < e.w / 2 + 20 &&
           Math.abs(e.y - shipY) < e.h / 2 + 22
@@ -1043,24 +1064,43 @@ export function NoteShooterGame({
             우주선을 움직여 내려오는 기호와 <b>같은 음표·쉼표</b>를 골라 맞혀보세요!
           </p>
         </div>
-        <button
-          type="button"
-          className="big-btn purple"
-          onClick={() => {
-            if (hud.running) pauseRun();
-            else if (hud.paused) resumeRun();
-            else startRun(false);
-          }}
-        >
-          {hud.running
-            ? "■ 잠깐 멈추기"
-            : hud.paused
-              ? "▶ 계속하기"
-              : overlay.action === "retry"
-                ? "↻ 다시 하기"
-                : "▶ 시작하기"}
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className={`ghost-btn${practiceMode ? " active-pill" : ""}`}
+            aria-pressed={practiceMode}
+            onClick={() => {
+              soundEngine.ensureAudio();
+              onTogglePractice();
+            }}
+          >
+            {practiceMode ? "🌱 연습 모드 켜짐" : "🌱 연습 모드"}
+          </button>
+          <button
+            type="button"
+            className="big-btn purple"
+            onClick={() => {
+              if (hud.running) pauseRun();
+              else if (hud.paused) resumeRun();
+              else startRun(false);
+            }}
+          >
+            {hud.running
+              ? "■ 잠깐 멈추기"
+              : hud.paused
+                ? "▶ 계속하기"
+                : overlay.action === "retry"
+                  ? "↻ 다시 하기"
+                  : "▶ 시작하기"}
+          </button>
+        </div>
       </div>
+
+      {practiceMode && (
+        <p className="msg" style={{ marginTop: 0 }}>
+          🌱 연습 모드: 기호가 아주 천천히 내려오고, 하트가 닳지 않아요. 틀려도 콤보가 끊기지 않아요!
+        </p>
+      )}
 
       <div className="chips shoot-stages" role="group" aria-label="단계 고르기">
         {SHOOT_STAGES.map((st) => (
