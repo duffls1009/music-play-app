@@ -164,6 +164,16 @@ export const NOTE_SYMBOLS: NoteSymbolMeta[] = [
     tip: "속이 하얗고 기둥이 있어요 (2박)"
   },
   {
+    id: "dottedQuarter",
+    kind: "note",
+    name: "점4분음표",
+    beatLabel: "1½박",
+    beats: 1.5,
+    color: "#f97316",
+    freq: 466.16,
+    tip: "4분음표에 점이 하나! (1박 + 반 박 = 1½박)"
+  },
+  {
     id: "quarter",
     kind: "note",
     name: "4분음표",
@@ -192,6 +202,26 @@ export const NOTE_SYMBOLS: NoteSymbolMeta[] = [
     color: "#fb7185",
     freq: 440.0,
     tip: "꼬리(깃발)가 2개 달렸어요 (¼박)"
+  },
+  {
+    id: "triplet",
+    kind: "note",
+    name: "셋잇단음표",
+    beatLabel: "1박 3등분",
+    beats: 1,
+    color: "#22d3ee",
+    freq: 523.25,
+    tip: "1박을 셋으로 똑같이 나눠 타-카-카! 위에 '3'이 붙어요"
+  },
+  {
+    id: "tie",
+    kind: "note",
+    name: "붙임줄",
+    beatLabel: "2박(이어짐)",
+    beats: 2,
+    color: "#c084fc",
+    freq: 392.0,
+    tip: "두 음표를 활처럼 이어 한 번에 길게 소리 내요 (당김음)"
   },
   {
     id: "wholeRest",
@@ -232,6 +262,16 @@ export const NOTE_SYMBOLS: NoteSymbolMeta[] = [
     color: "#34d399",
     freq: 392.0,
     tip: "작은 동그라미에 빗금이 내려가요 (반 박 쉬기)"
+  },
+  {
+    id: "sixteenthRest",
+    kind: "rest",
+    name: "16분쉼표",
+    beatLabel: "¼박 쉬기",
+    beats: 0.25,
+    color: "#fb7185",
+    freq: 440.0,
+    tip: "빗금이 두 개! 아주 짧게 ¼박만 쉬어요"
   }
 ];
 
@@ -247,6 +287,21 @@ export function getSymbolMeta(id: NoteSymbolId): NoteSymbolMeta {
   return SYMBOL_MAP[id];
 }
 
+/** 같은 '박자 값'을 가지는 기호를 무기 목록에서 찾는다 (박자 계산 단계용). */
+export function findSymbolByBeats(pool: NoteSymbolId[], beats: number): NoteSymbolId | null {
+  return pool.find((id) => Math.abs(SYMBOL_MAP[id].beats - beats) < 1e-6) ?? null;
+}
+
+/** 박자 값을 사람이 읽기 좋은 문자열로. */
+export function formatBeatAmount(beats: number): string {
+  if (beats === 0.25) return "¼박";
+  if (beats === 0.5) return "½박";
+  if (beats === 1.5) return "1½박";
+  if (beats === 2.5) return "2½박";
+  if (beats === 3.5) return "3½박";
+  return `${beats}박`;
+}
+
 export const SHOOT_STAGES: ShootStage[] = [
   {
     stage: 1,
@@ -255,7 +310,7 @@ export const SHOOT_STAGES: ShootStage[] = [
     speed: 58,
     spawnMs: 1500,
     chip: "1단계",
-    sub: "온 · 2분 · 4분음표",
+    sub: "온·2분·4분",
     desc: "온음표, 2분음표, 4분음표가 내려와요. 같은 음표를 골라 10개를 맞혀보세요!"
   },
   {
@@ -265,7 +320,7 @@ export const SHOOT_STAGES: ShootStage[] = [
     speed: 74,
     spawnMs: 1340,
     chip: "2단계",
-    sub: "점2분 · 8분음표 추가",
+    sub: "점2분·8분",
     desc: "점2분음표(3박)와 깃발 1개 달린 8분음표가 새로 나와요. 12개 도전!"
   },
   {
@@ -275,7 +330,7 @@ export const SHOOT_STAGES: ShootStage[] = [
     speed: 92,
     spawnMs: 1180,
     chip: "3단계",
-    sub: "16분음표 · 빠르게",
+    sub: "16분음표",
     desc: "깃발 2개 달린 16분음표까지 등장! 우주선 속도가 빨라져요. 14개 도전!"
   },
   {
@@ -285,7 +340,79 @@ export const SHOOT_STAGES: ShootStage[] = [
     speed: 72,
     spawnMs: 1380,
     chip: "4단계",
-    sub: "쉼표 우주전 ★",
+    sub: "쉼표 우주전",
     desc: "온쉼표(줄 아래), 2분쉼표(줄 위), 4분쉼표, 8분쉼표! 같은 쉼표를 골라 12개 맞히기!"
+  },
+  {
+    stage: 5,
+    pool: ["half", "quarter", "eighth", "sixteenth", "quarterRest", "eighthRest"],
+    goal: 14,
+    speed: 88,
+    spawnMs: 1240,
+    chip: "5단계",
+    sub: "음표+쉼표",
+    desc: "음표와 쉼표가 섞여서 내려와요. 모양이 닮은 4분쉼표·4분음표를 잘 구분해요!"
+  },
+  {
+    stage: 6,
+    pool: ["dottedHalf", "dottedQuarter", "half", "quarter", "eighth"],
+    goal: 14,
+    speed: 96,
+    spawnMs: 1180,
+    chip: "6단계",
+    sub: "점4분·점2분",
+    desc: "점이 붙은 음표가 등장! 점4분음표(1½박)와 점2분음표(3박)를 구분해 골라요."
+  },
+  {
+    stage: 7,
+    pool: ["eighth", "sixteenth", "eighthRest", "sixteenthRest", "quarterRest"],
+    goal: 15,
+    speed: 104,
+    spawnMs: 1120,
+    chip: "7단계",
+    sub: "16분쉼표",
+    desc: "빗금 2개 16분쉼표까지! 8분·16분 음표와 쉼표를 빠르게 구분해요."
+  },
+  {
+    stage: 8,
+    pool: ["triplet", "tie", "quarter", "eighth", "dottedQuarter"],
+    goal: 16,
+    speed: 112,
+    spawnMs: 1080,
+    chip: "8단계",
+    sub: "셋잇단·붙임줄",
+    desc: "1박을 셋으로 나누는 셋잇단음표(3)와 두 음을 잇는 붙임줄까지! 16개 도전!"
+  },
+  {
+    stage: 9,
+    pool: ["wholeRest", "halfRest", "quarterRest", "eighthRest", "sixteenthRest", "whole"],
+    goal: 16,
+    speed: 116,
+    spawnMs: 1140,
+    chip: "9단계",
+    sub: "복합 쉼표",
+    desc: "온·2분·4분·8분·16분 쉼표가 총출동! 쉼표 모양을 눈으로 정확히 잡아내요."
+  },
+  {
+    stage: 10,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 14,
+    speed: 112,
+    spawnMs: 1340,
+    chip: "10단계",
+    sub: "박자 계산",
+    desc: "두 기호를 더한 '총 박 수'를 계산해, 그 박자를 가진 무기를 골라 쏘는 마지막 관문!",
+    quizPairs: [
+      ["half", "quarter"],
+      ["quarter", "eighth"],
+      ["quarter", "quarter"],
+      ["eighth", "eighth"],
+      ["dottedQuarter", "eighth"],
+      ["half", "half"],
+      ["quarterRest", "half"],
+      ["quarter", "quarterRest"],
+      ["eighthRest", "eighth"]
+    ],
+    quizRate: 0.85
   }
 ];

@@ -15,6 +15,8 @@ interface RhythmGameProps {
     stageClears?: Record<number, { bestScore: number; bestAccuracy: number }>;
   };
   symbolMastery?: Record<string, MasteryEntry>;
+  /** ?game=rhythm&stage=7 처럼 링크로 열었을 때의 시작 단계 */
+  initialStage?: number;
   onAddStars: (n: number) => void;
   onRecordStage: (stage: number, score: number, accuracy: number, combo: number) => void;
   onRecordBeatQuizBest: (score: number) => void;
@@ -55,13 +57,17 @@ const SYMBOL_QUIZ_POOL: NoteSymbolId[] = [
   "whole",
   "dottedHalf",
   "half",
+  "dottedQuarter",
   "quarter",
   "eighth",
   "sixteenth",
+  "triplet",
+  "tie",
   "wholeRest",
   "halfRest",
   "quarterRest",
-  "eighthRest"
+  "eighthRest",
+  "sixteenthRest"
 ];
 
 const ADD_QUIZ_TEMPLATES: Array<{
@@ -78,12 +84,19 @@ const ADD_QUIZ_TEMPLATES: Array<{
   { a: "sixteenth", b: "sixteenth", ansLabel: "½박", choices: ["¼박", "½박", "1박", "2박"] },
   { a: "half", b: "quarterRest", ansLabel: "3박", choices: ["1박", "2박", "3박", "4박"] },
   { a: "quarter", b: "halfRest", ansLabel: "3박", choices: ["2박", "3박", "4박", "1박"] },
-  { a: "eighthRest", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "1.5박", "2박"] }
+  { a: "eighthRest", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "1.5박", "2박"] },
+  { a: "dottedQuarter", b: "eighth", ansLabel: "2박", choices: ["1박", "1½박", "2박", "3박"] },
+  { a: "dottedHalf", b: "dottedQuarter", ansLabel: "4½박", choices: ["3박", "4박", "4½박", "5박"] },
+  { a: "dottedQuarter", b: "quarter", ansLabel: "2½박", choices: ["1½박", "2박", "2½박", "3박"] }
 ];
 
 function formatBeats(b: number): string {
   if (b === 0.5) return "½박";
   if (b === 0.25) return "¼박";
+  if (b === 1.5) return "1½박";
+  if (b === 2.5) return "2½박";
+  if (b === 3.5) return "3½박";
+  if (b === 4.5) return "4½박";
   return `${b}박`;
 }
 
@@ -116,7 +129,7 @@ function buildBeatQuestions(symbolMastery?: Record<string, MasteryEntry>): BeatQ
       const meta = getSymbolMeta(sym);
       const askBeat = i % 4 === 0;
       if (askBeat) {
-        const allBeats = ["4박", "3박", "2박", "1박", "½박", "¼박"];
+        const allBeats = ["4박", "3박", "2박", "1½박", "1박", "½박", "¼박"];
         const ans = formatBeats(meta.beats);
         const distractors = allBeats
           .filter((b) => b !== ans)
@@ -185,6 +198,7 @@ function roundedRect(
 export function RhythmGame({
   rhythmBest,
   symbolMastery,
+  initialStage,
   onAddStars,
   onRecordStage,
   onRecordBeatQuizBest,
@@ -192,8 +206,10 @@ export function RhythmGame({
   onQuestEvent,
   onBurst
 }: RhythmGameProps) {
+  const safeStart =
+    initialStage && initialStage >= 1 && initialStage <= RHYTHM_STAGES.length ? initialStage : 1;
   const [subTab, setSubTab] = useState<"playalong" | "quiz">("playalong");
-  const [stageNum, setStageNum] = useState(1);
+  const [stageNum, setStageNum] = useState(safeStart);
   const [tempoScale, setTempoScale] = useState<0.85 | 1 | 1.15>(1);
   const [showSyllables, setShowSyllables] = useState(true);
 
@@ -211,8 +227,8 @@ export function RhythmGame({
     sub: string;
   }>({
     visible: true,
-    title: RHYTHM_STAGES[0].title,
-    sub: RHYTHM_STAGES[0].desc
+    title: RHYTHM_STAGES[safeStart - 1].title,
+    sub: RHYTHM_STAGES[safeStart - 1].desc
   });
   const [msg, setMsg] = useState("유튜브 리듬 따라치기처럼 박자 길이에 맞춰 톡! / 꾹~ / 쉿! 해보세요.");
 
@@ -244,7 +260,7 @@ export function RhythmGame({
 
   const engRef = useRef({
     running: false,
-    stage: 1,
+    stage: safeStart,
     bpm: 92,
     beat0AudioTime: 0,
     totalBeats: 32,
@@ -846,11 +862,19 @@ export function RhythmGame({
         ctx.stroke();
         ctx.restore();
 
-        // Draw beam bars for 8th pairs & 16th quads before note circles
+        // Draw beam bars for 8th pairs, 16th groups & triplets before note circles
         for (let i = 0; i < eng.events.length; i++) {
           const ev = eng.events[i];
-          if (ev.groupPos === 0 && (ev.groupTag === "eighthPair" || ev.groupTag === "sixteenthQuad")) {
-            const count = ev.groupTag === "eighthPair" ? 2 : 4;
+          const beamTags = ["eighthPair", "sixteenthQuad", "sixteenthPair", "triplet"];
+          if (ev.groupPos === 0 && ev.groupTag && beamTags.includes(ev.groupTag)) {
+            const count =
+              ev.groupTag === "eighthPair"
+                ? 2
+                : ev.groupTag === "sixteenthQuad"
+                  ? 4
+                  : ev.groupTag === "triplet"
+                    ? 3
+                    : 2;
             const last = eng.events[i + count - 1];
             if (!last) continue;
             const x1 = hitX + (ev.startBeat - nowBeat) * pxPerBeat;
@@ -870,6 +894,13 @@ export function RhythmGame({
               ctx.moveTo(x1, laneY - 29);
               ctx.lineTo(x2, laneY - 29);
               ctx.stroke();
+            }
+            if (ev.groupTag === "triplet") {
+              ctx.fillStyle = meta.color;
+              ctx.font = '700 13px "Jua", "Noto Sans KR", sans-serif';
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText("3", (x1 + x2) / 2, laneY - 48);
             }
             ctx.restore();
           }
@@ -969,8 +1000,9 @@ export function RhythmGame({
               ctx.fillText(ev.syllable, startX + ribbonW * 0.4, laneY + 46);
             }
           } else {
-            // Tap note (quarter, eighth, sixteenth)
-            const radius = ev.symbol === "sixteenth" ? 21 : ev.symbol === "eighth" ? 23 : 26;
+            // Tap note (quarter, eighth, sixteenth, triplet)
+            const radius =
+              ev.symbol === "sixteenth" ? 21 : ev.symbol === "eighth" || ev.symbol === "triplet" ? 23 : 26;
             ctx.fillStyle = "#11183c";
             ctx.beginPath();
             ctx.arc(startX, laneY, radius, 0, Math.PI * 2);
@@ -984,7 +1016,7 @@ export function RhythmGame({
               startX - 2,
               laneY + 7,
               ev.symbol,
-              ev.symbol === "sixteenth" ? 0.44 : 0.5,
+              ev.symbol === "sixteenth" || ev.symbol === "triplet" ? 0.44 : 0.5,
               meta.color,
               false
             );
@@ -1113,7 +1145,8 @@ export function RhythmGame({
         <div>
           <h2>리듬 &amp; 박자 트레이닝</h2>
           <p className="lead" style={{ margin: 0 }}>
-            경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표와 쉼표</b>의 길이를 손과 눈으로 익혀요!
+            경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표, 점음표·셋잇단·당김음과 쉼표</b>의 길이를
+            손과 눈으로 익혀요! (1~10단계)
           </p>
         </div>
         <div className="seg" role="group" aria-label="리듬 놀이 고르기">
@@ -1153,7 +1186,7 @@ export function RhythmGame({
                   }}
                 >
                   {cleared ? "★ " : ""}
-                  {st.title}
+                  {st.stage}단계
                   <small>{st.sub}</small>
                 </button>
               );
@@ -1254,6 +1287,9 @@ export function RhythmGame({
                   </div>
                   <h3>{overlay.title}</h3>
                   <p>{overlay.sub}</p>
+                  <p style={{ fontSize: 13, opacity: 0.85 }}>
+                    마디 {currentStageDef.measures}개 · 4분의 4박자 · {currentStageDef.sub}
+                  </p>
                   <button type="button" className="big-btn sun" onClick={startHighway}>
                     ▶ 리듬 시작! ({Math.round(currentStageDef.bpm * tempoScale)} BPM)
                   </button>

@@ -130,10 +130,13 @@ export const MUSIC_BADGES: BadgeDef[] = [
   { id: "bass_explorer", emoji: "🐢", title: "낮은음자리 첫걸음", desc: "낮은음자리표(7단계 이상) 첫 클리어" },
   { id: "mole_all", emoji: "🐹", title: "계이름 대박사", desc: "두더지 잡기 12단계를 모두 정복!" },
   { id: "rest_guardian", emoji: "🤫", title: "쉼표 수호자", desc: "음표 슈팅 4단계 쉼표 우주전 성공" },
-  { id: "ear_sharp", emoji: "👂", title: "황금 귀 요정", desc: "소리 맞히기 8점 이상 달성" },
+  { id: "shoot_all", emoji: "🚀", title: "우주 정복자", desc: "음표·쉼표 슈팅 10단계를 모두 성공!" },
+  { id: "ear_sharp", emoji: "👂", title: "황금 귀 요정", desc: "단음 청음 한 판에서 8점 이상 달성" },
+  { id: "ear_chord", emoji: "🎶", title: "화음 탐정", desc: "4성부 화음(7화음) 한 판에서 8점 이상!" },
   { id: "song_3", emoji: "🎹", title: "꼬마 피아니스트", desc: "동요 3곡 이상 끝까지 연주!" },
   { id: "song_all", emoji: "👑", title: "동요 콘서트 왕", desc: "동요 9곡을 모두 완주했어요" },
   { id: "rhythm_16th", emoji: "⚡", title: "16분음표 번개손", desc: "리듬 트레이닝 3단계 완주!" },
+  { id: "rhythm_all", emoji: "🎼", title: "박자 그랜드마스터", desc: "리듬 따라 치기 10단계를 모두 완주!" },
   { id: "rhythm_pro", emoji: "🥁", title: "정박자 마스터", desc: "리듬 따라 치기 정확도 90% 이상" },
   { id: "streak_3", emoji: "🔥", title: "3일 연속 연습왕", desc: "3일 연속으로 음악 놀이를 했어요" },
   { id: "star_50", emoji: "🏆", title: "별 50개 수집가", desc: "모은 별이 50개를 넘었어요" }
@@ -153,9 +156,16 @@ export function evaluateBadges(progress: AppProgress): string[] {
   }
 
   if (progress.shootCleared[4]) earned.add("rest_guardian");
+  if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((st) => Boolean(progress.shootCleared[st]))) {
+    earned.add("shoot_all");
+  }
 
   const maxEar = Math.max(progress.earBest["5"] ?? 0, progress.earBest["7"] ?? 0, progress.earBest["8"] ?? 0);
   if (maxEar >= 8) earned.add("ear_sharp");
+  const melodyStats = Object.values(progress.earSkill?.melody ?? {});
+  if (melodyStats.some((st) => (st?.bestRound ?? 0) >= 8)) earned.add("ear_sharp");
+  const chordBest = progress.earSkill?.harmony?.["h4"]?.bestRound ?? 0;
+  if (chordBest >= 8) earned.add("ear_chord");
 
   const clearedSongs = Object.keys(progress.songsCleared).length;
   if (clearedSongs >= 3) earned.add("song_3");
@@ -163,6 +173,9 @@ export function evaluateBadges(progress: AppProgress): string[] {
 
   const rStages = progress.rhythmBest.stageClears ?? {};
   if (rStages[3]) earned.add("rhythm_16th");
+  if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((st) => Boolean(rStages[st]))) {
+    earned.add("rhythm_all");
+  }
   const maxAcc = Object.values(rStages).reduce((acc, s) => Math.max(acc, s.bestAccuracy), 0);
   if (maxAcc >= 90) earned.add("rhythm_pro");
 

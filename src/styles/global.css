@@ -955,14 +955,17 @@ button {
 
 .chips.shoot-stages {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 10px 0 10px;
 }
 
 .chips.shoot-stages .chip {
-  padding: 8px 4px;
+  padding: 8px 2px;
   border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .shoot-stages .chip.active {
@@ -972,10 +975,11 @@ button {
 
 .shoot-stages .chip small {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   opacity: 0.9;
   margin-top: 2px;
+  line-height: 1.2;
 }
 
 .shoot-hud {
@@ -1092,6 +1096,7 @@ button {
 
 .ammo-row {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
   margin-top: 8px;
 }
@@ -1856,15 +1861,17 @@ button {
 /* ---------- rhythm play-along highway ---------- */
 .chips.rhythm-stages {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0 8px;
 }
 
 .chips.rhythm-stages .chip {
-  padding: 9px 6px;
+  padding: 9px 3px;
   border-radius: 16px;
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .chips.rhythm-stages .chip.active {
@@ -1875,10 +1882,11 @@ button {
 
 .chips.rhythm-stages .chip small {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   opacity: 0.9;
   margin-top: 2px;
+  line-height: 1.2;
 }
 
 .rhythm-legend {
@@ -1995,6 +2003,319 @@ button {
   box-shadow: 0 2px 0 #2b43b8;
 }
 
+/* ---------- ear game (2차: 단음·화음 청음) ---------- */
+.ear-track-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: var(--surface2);
+}
+
+.ear-track-banner strong {
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 16px;
+}
+
+.ear-track-banner span {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.ear-track-banner.melody {
+  border-color: #4361ee;
+}
+
+.ear-track-banner.harmony {
+  border-color: #8338ec;
+}
+
+.chips.ear-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.chips.ear-stages .chip {
+  padding: 8px 8px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.chips.ear-stages .chip small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.88;
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.ear-console {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 20px;
+  border: 2px solid var(--line);
+  background: var(--surface2);
+  flex-wrap: wrap;
+}
+
+.ear-bubble {
+  flex: 0 0 auto;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 4px dashed var(--line);
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 34px;
+  color: var(--sub);
+}
+
+.ear-bubble.solved {
+  border-style: solid;
+  border-color: var(--sun);
+  background: #fff6d9;
+  color: #b97d02;
+  animation: pop 0.5s ease;
+}
+
+.ear-bubble.failed {
+  border-style: solid;
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ear-bubble.solved {
+    background: #4d3d14;
+    color: #ffd34d;
+  }
+}
+
+:root[data-theme="dark"] .ear-bubble.solved {
+  background: #4d3d14;
+  color: #ffd34d;
+}
+
+.ear-console-info {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ear-progress {
+  margin: 0;
+  font-weight: 900;
+  font-size: 15px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ear-entered {
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 14px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.ear-hint {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.ear-keyboard {
+  position: relative;
+  display: flex;
+  height: 172px;
+  margin-top: 12px;
+  border-radius: 0 0 18px 18px;
+  border: 3px solid var(--ink);
+  border-top: 14px solid var(--ink);
+  overflow: hidden;
+  background: var(--key);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.wkey.found {
+  background: #d8f3e6;
+}
+
+.wkey.reveal {
+  background: #fff0b8;
+  box-shadow: inset 0 -12px 0 var(--sun);
+}
+
+.bkey.found {
+  background: #059669;
+}
+
+.bkey.reveal {
+  background: #e09a00;
+}
+
+.ear-round-done {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 2px solid var(--sun);
+  background: color-mix(in srgb, var(--sun) 12%, var(--surface));
+  text-align: center;
+}
+
+.ear-round-done h3 {
+  margin: 0 0 6px;
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+}
+
+.ear-round-done p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.ear-ability {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 20px;
+  border: 2px solid var(--line);
+  background: var(--surface2);
+}
+
+.ear-ability h3 {
+  font-family: "Jua", "Noto Sans KR", sans-serif;
+  font-size: 17px;
+}
+
+.ear-score-pill {
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.ear-grade-comment {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+.ear-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ear-bar-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.ear-bar-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ear-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+
+.ear-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4361ee, #06b6a4);
+  transition: width 0.35s ease;
+}
+
+.ear-bar-value {
+  text-align: right;
+  color: var(--sub);
+}
+
+.ear-ability-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.ear-ability-tip {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ear-recommend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hub-ear-card {
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface2);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.hub-ear-card small {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
   .free-grid {
@@ -2071,10 +2392,42 @@ button {
     width: 76px;
   }
   .chips.shoot-stages {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .chips.shoot-stages .chip {
+    padding: 6px 1px;
+    font-size: 12px;
+    border-radius: 13px;
+  }
+  .chips.shoot-stages .chip small {
+    font-size: 9px;
   }
   .chips.rhythm-stages {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .chips.rhythm-stages .chip {
+    padding: 6px 1px;
+    font-size: 12px;
+    border-radius: 13px;
+  }
+  .chips.rhythm-stages .chip small {
+    font-size: 9px;
+  }
+  .chips.ear-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ear-keyboard {
+    height: 150px;
+  }
+  .ear-bar-row {
+    grid-template-columns: 80px 1fr 44px;
+    font-size: 11.5px;
+  }
+  .ammo-row {
+    grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
   }
   .drum-pad {
     font-size: 19px;

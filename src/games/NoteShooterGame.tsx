@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { drawSymbolCanvas, SymbolSvg } from "../components/MusicNotation";
-import { getSymbolMeta, NOTE_SYMBOLS, SHOOT_STAGES } from "../data/musicTheory";
+import {
+  formatBeatAmount,
+  getSymbolMeta,
+  NOTE_SYMBOLS,
+  SHOOT_STAGES
+} from "../data/musicTheory";
 import type { NoteSymbolId, ShootFireMode, ShootLabelMode } from "../types/music";
 
 interface NoteShooterGameProps {
@@ -19,6 +24,10 @@ interface NoteShooterGameProps {
 
 interface Enemy {
   type: NoteSymbolId;
+  /** 박자 계산 문제: 화면에 두 기호를 함께 보여 준다 */
+  quiz?: NoteSymbolId[];
+  /** 박자 계산 문제의 정답(총 박 수) */
+  quizBeats?: number;
   big: boolean;
   hp: number;
   x: number;
@@ -309,9 +318,11 @@ export function NoteShooterGame({
         action: "start"
       });
       setMsg(
-        st.stage === 4
-          ? "쉼표 우주전! 온쉼표(줄 아래)와 2분쉼표(줄 위)를 잘 구분해요."
-          : "손가락으로 우주선을 움직이고, 아래에서 같은 음표를 골라요."
+        st.quizPairs
+          ? "두 기호를 더한 박자를 계산해, 같은 박자를 가진 무기를 골라 쏴요!"
+          : st.stage === 4 || st.stage === 9
+            ? "쉼표 우주전! 온쉼표(줄 아래)와 2분쉼표(줄 위)를 잘 구분해요."
+            : "손가락으로 우주선을 움직이고, 아래에서 같은 음표를 골라요."
       );
       syncHud();
     },
@@ -473,16 +484,25 @@ export function NoteShooterGame({
       const s = stateRef.current;
       const st = SHOOT_STAGES[s.stage - 1];
       let typeId: NoteSymbolId = st.pool[0];
-      let guard = 0;
-      do {
-        typeId = st.pool[Math.floor(Math.random() * st.pool.length)];
-        guard++;
-      } while (
-        s.lastTypes.length >= 2 &&
-        s.lastTypes[s.lastTypes.length - 1] === typeId &&
-        s.lastTypes[s.lastTypes.length - 2] === typeId &&
-        guard < 20
-      );
+      let quiz: NoteSymbolId[] | undefined;
+      let quizBeats: number | undefined;
+
+      if (st.quizPairs && st.quizPairs.length > 0 && Math.random() < (st.quizRate ?? 0.8)) {
+        quiz = st.quizPairs[Math.floor(Math.random() * st.quizPairs.length)];
+        quizBeats = quiz.reduce((sum, id) => sum + getSymbolMeta(id).beats, 0);
+        typeId = quiz[0];
+      } else {
+        let guard = 0;
+        do {
+          typeId = st.pool[Math.floor(Math.random() * st.pool.length)];
+          guard++;
+        } while (
+          s.lastTypes.length >= 2 &&
+          s.lastTypes[s.lastTypes.length - 1] === typeId &&
+          s.lastTypes[s.lastTypes.length - 2] === typeId &&
+          guard < 20
+        );
+      }
       s.lastTypes.push(typeId);
       const lanes = s.w < 480 ? 4 : 5;
       const laneW = s.w / lanes;
@@ -494,9 +514,11 @@ export function NoteShooterGame({
       s.spawnCount++;
 
       const big = s.stage >= 2 && s.spawnCount % 7 === 0;
-      const ew = Math.min(104, laneW - 10) * (big ? 1.15 : 1);
+      const ew = Math.min(quiz ? 132 : 104, laneW - 10) * (big ? 1.15 : 1);
       s.enemies.push({
         type: typeId,
+        quiz,
+        quizBeats,
         big,
         hp: big ? 2 : 1,
         x: laneW * lane + laneW / 2 + (Math.random() * 14 - 7),
@@ -533,12 +555,12 @@ export function NoteShooterGame({
         } else {
           setOverlay({
             visible: true,
-            title: "4단계까지 모두 성공! ★★★",
-            text: `${s.score}점 · 최고 ${s.best}콤보. 음표와 쉼표 박사가 됐어요!`,
+            title: "10단계까지 모두 성공! ★★★",
+            text: `${s.score}점 · 최고 ${s.best}콤보. 음표와 쉼표, 박자 계산 박사가 됐어요!`,
             btnText: "↻ 1단계부터 다시 하기",
             action: "restart1"
           });
-          setMsg("온음표부터 쉼표까지 모두 정복했어요!");
+          setMsg("온음표부터 셋잇단·당김음·박자 계산까지 모두 정복했어요!");
         }
       } else {
         const st = SHOOT_STAGES[s.stage - 1];
@@ -560,16 +582,34 @@ export function NoteShooterGame({
     const hitEnemy = (e: Enemy, bullet: Bullet, now: number) => {
       const s = stateRef.current;
       const meta = getSymbolMeta(e.type);
-      if (bullet.type !== e.type) {
+      const bulletMeta = getSymbolMeta(bullet.type);
+      const isQuiz = e.quizBeats !== undefined;
+      const isCorrect = isQuiz
+        ? Math.abs(bulletMeta.beats - (e.quizBeats ?? 0)) < 1e-6
+        : bullet.type === e.type;
+      const quizLabel = isQuiz
+        ? `${e.quiz?.map((id) => getSymbolMeta(id).name).join(" + ")} = ${formatBeatAmount(
+            e.quizBeats ?? 0
+          )}`
+        : "";
+      if (!isCorrect) {
         if (!practiceRef.current) {
           s.combo = 0;
-          onSymbolResultRef.current?.(e.type, false);
+          if (isQuiz && e.quiz) {
+            for (const id of e.quiz) onSymbolResultRef.current?.(id, false);
+          } else {
+            onSymbolResultRef.current?.(e.type, false);
+          }
         }
         e.shakeUntil = now + 360;
         e.flashUntil = now + 150;
         soundEngine.playWrong();
         explode(bullet.x, bullet.y, "#c9d2ff", 5);
-        setMsg(`앗, 저건 ${meta.name}예요! 아래에서 ${meta.name}를 골라요.`);
+        setMsg(
+          isQuiz
+            ? `앗, 그 박자가 아니에요! 두 기호의 박자를 다시 더해 봐요. (지금 무기 ${bulletMeta.beatLabel})`
+            : `앗, 저건 ${meta.name}예요! 아래에서 ${meta.name}를 골라요.`
+        );
         syncHud();
         return;
       }
@@ -585,7 +625,11 @@ export function NoteShooterGame({
         setMsg(`큰 ${meta.name}예요. 한 번 더 맞혀요!`);
       } else {
         s.hits++;
-        onSymbolResultRef.current?.(e.type, true);
+        if (isQuiz && e.quiz) {
+          for (const id of e.quiz) onSymbolResultRef.current?.(id, true);
+        } else {
+          onSymbolResultRef.current?.(e.type, true);
+        }
         const gained = (e.big ? 250 : 100) + Math.min(100, (s.combo - 1) * 10);
         s.score += gained;
         explode(e.x + e.dx, e.y, meta.color, e.big ? 22 : 14);
@@ -594,7 +638,9 @@ export function NoteShooterGame({
         setMsg(
           s.combo >= 5 && s.combo % 5 === 0
             ? `${s.combo}콤보! 무기가 Lv.${lv}로 강해졌어요 ★`
-            : `${meta.name} (${meta.beatLabel}) 정답이에요 ★`
+            : isQuiz
+              ? `${quizLabel} → ${bulletMeta.name} 정답! ★`
+              : `${meta.name} (${meta.beatLabel}) 정답이에요 ★`
         );
         e.dead = true;
       }
@@ -649,11 +695,13 @@ export function NoteShooterGame({
               s.fireIn = 370;
             } else {
               // Smart fire: only fire when horizontally lined up with a matching enemy
+              const ammoBeats = getSymbolMeta(s.ammo).beats;
+              const isMatch = (en: Enemy) =>
+                en.quizBeats !== undefined
+                  ? Math.abs(ammoBeats - en.quizBeats) < 1e-6
+                  : en.type === s.ammo;
               const alignedMatching = s.enemies.some(
-                (en) =>
-                  en.type === s.ammo &&
-                  en.y > 0 &&
-                  Math.abs(en.x + en.dx - s.shipX) <= en.w * 0.62
+                (en) => isMatch(en) && en.y > 0 && Math.abs(en.x + en.dx - s.shipX) <= en.w * 0.62
               );
               if (alignedMatching) {
                 fireBullets();
@@ -684,8 +732,15 @@ export function NoteShooterGame({
         if (!s.finishing && e.y > s.h - 102) {
           explode(e.x + e.dx, s.h - 82, "#fb7185", 12);
           s.enemies.splice(i, 1);
-          onSymbolResultRef.current?.(e.type, false);
-          loseHeart(`${getSymbolMeta(e.type).name}를 놓쳤어요!`, now);
+          if (e.quiz) {
+            for (const id of e.quiz) onSymbolResultRef.current?.(id, false);
+          } else {
+            onSymbolResultRef.current?.(e.type, false);
+          }
+          loseHeart(
+            e.quizBeats !== undefined ? "박자 계산 문제를 놓쳤어요!" : `${getSymbolMeta(e.type).name}를 놓쳤어요!`,
+            now
+          );
           continue;
         }
         if (
@@ -835,22 +890,50 @@ export function NoteShooterGame({
         ctx.restore();
 
         const ns = Math.max(0.8, e.w / 100);
-        const symbolY =
-          lMode === "hidden"
-            ? y
-            : e.type === "whole" || e.type.endsWith("Rest")
-              ? y - e.h * 0.14
-              : y - e.h * 0.02;
-        drawSymbolCanvas(ctx, x - (meta.kind === "note" && e.type !== "whole" ? 4 : 0), symbolY, e.type, ns, meta.color, true);
+        if (e.quiz && e.quiz.length > 0) {
+          // 박자 계산 문제: 두 기호를 나란히 보여 주고 사이에 + 를 그린다
+          const qs = Math.min(0.72, ns * 0.66);
+          drawSymbolCanvas(ctx, x - e.w * 0.26, y - 4, e.quiz[0], qs, getSymbolMeta(e.quiz[0]).color, true);
+          drawSymbolCanvas(
+            ctx,
+            x + e.w * 0.26,
+            y - 4,
+            e.quiz[1],
+            Math.min(0.72, ns * 0.66),
+            getSymbolMeta(e.quiz[1]).color,
+            true
+          );
+          ctx.font = '700 19px "Jua", "Noto Sans KR", sans-serif';
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("+", x, y - 4);
+        } else {
+          const symbolY =
+            lMode === "hidden"
+              ? y
+              : e.type === "whole" || e.type.endsWith("Rest")
+                ? y - e.h * 0.14
+                : y - e.h * 0.02;
+          drawSymbolCanvas(
+            ctx,
+            x - (meta.kind === "note" && e.type !== "whole" ? 4 : 0),
+            symbolY,
+            e.type,
+            ns,
+            meta.color,
+            true
+          );
+        }
 
         if (lMode !== "hidden") {
-          const pillLabel = lMode === "name" ? meta.name : meta.beatLabel;
+          const pillLabel = e.quiz ? "합은 몇 박?" : lMode === "name" ? meta.name : meta.beatLabel;
           ctx.font = '700 14px "Noto Sans KR", sans-serif';
           const tw = ctx.measureText(pillLabel).width + 18;
           roundedRect(ctx, x - tw / 2, y + e.h / 2 - 28, tw, 23, 11.5);
           ctx.fillStyle = "#070b24";
           ctx.fill();
-          ctx.strokeStyle = meta.color;
+          ctx.strokeStyle = e.quiz ? "#ffd34d" : meta.color;
           ctx.lineWidth = 1.6;
           ctx.stroke();
           ctx.fillStyle = "#ffffff";
@@ -1225,7 +1308,11 @@ export function NoteShooterGame({
           <div className="shoot-overlay">
             <div className="box">
               <div className="big-note" aria-hidden="true">
-                {stageNum === 4 ? "𝄽" : "♩"}
+                {currentStage.quizPairs
+                  ? "＋"
+                  : currentStage.stage === 4 || currentStage.stage === 9
+                    ? "𝄽"
+                    : "♩"}
               </div>
               <h3>{overlay.title}</h3>
               <p>{overlay.text}</p>
@@ -1263,12 +1350,7 @@ export function NoteShooterGame({
         )}
       </div>
 
-      <div
-        className="ammo-row"
-        style={{ gridTemplateColumns: `repeat(${currentStage.pool.length}, minmax(0, 1fr))` }}
-        role="group"
-        aria-label="발사할 기호 고르기"
-      >
+      <div className="ammo-row" role="group" aria-label="발사할 기호 고르기">
         {currentStage.pool.map((id) => {
           const meta = getSymbolMeta(id);
           return (

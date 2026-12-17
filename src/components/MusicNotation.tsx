@@ -176,6 +176,123 @@ export function StaffCard({
 export function SymbolSvg({ id, className }: { id: NoteSymbolId; className?: string }) {
   const hollow = id === "whole" || id === "half" || id === "dottedHalf";
 
+  if (id === "triplet") {
+    // 8분음표 셋잇단: 머리 3개 + 한 줄 빔 + 위의 '3'
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <line x1="20" y1="19" x2="55" y2="19" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
+        {[13, 29, 45].map((cx, i) => (
+          <g key={cx}>
+            <ellipse
+              cx={cx}
+              cy={47 - i * 1.5}
+              rx="8.4"
+              ry="6.2"
+              transform={`rotate(-18 ${cx} ${47 - i * 1.5})`}
+              fill="currentColor"
+            />
+            <line
+              x1={cx + 7.4}
+              y1={45 - i * 1.5}
+              x2={cx + 7.4}
+              y2="19"
+              stroke="currentColor"
+              strokeWidth="3.4"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+        <text
+          x="34"
+          y="13"
+          textAnchor="middle"
+          fill="currentColor"
+          fontSize="13"
+          fontWeight="700"
+          fontFamily="'Jua', 'Noto Sans KR', sans-serif"
+        >
+          3
+        </text>
+      </svg>
+    );
+  }
+
+  if (id === "tie") {
+    // 붙임줄: 두 음표를 활 모양으로 이어 줌
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        {[14, 46].map((cx) => (
+          <g key={cx}>
+            <ellipse
+              cx={cx}
+              cy="41"
+              rx="10"
+              ry="7.2"
+              transform={`rotate(-18 ${cx} 41)`}
+              fill="currentColor"
+            />
+            <line
+              x1={cx + 8.8}
+              y1="39"
+              x2={cx + 8.8}
+              y2="13"
+              stroke="currentColor"
+              strokeWidth="3.4"
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+        <path
+          d="M19 50 C24 58, 36 58, 41 50"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "sixteenthRest") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <circle cx="24" cy="20" r="5.2" fill="currentColor" />
+        <path
+          d="M25 22 C31 25, 36 21, 40 15 L29 50"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M31 33 C37 36, 41 34, 44 29"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (id === "dottedQuarter") {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <ellipse
+          cx="24"
+          cy="47"
+          rx="14.5"
+          ry="10"
+          transform="rotate(-18 24 47)"
+          fill="currentColor"
+        />
+        <line x1="36.5" y1="45" x2="36.5" y2="9" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+        <circle cx="46" cy="47" r="4.4" fill="currentColor" />
+      </svg>
+    );
+  }
+
   if (id === "wholeRest") {
     return (
       <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
@@ -332,6 +449,73 @@ export function drawSymbolCanvas(
     return;
   }
 
+  if (id === "sixteenthRest") {
+    ctx.beginPath();
+    ctx.arc(x - 7 * s, y - 13 * s, 4.4 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3.8 * s;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * s, y - 11 * s);
+    ctx.quadraticCurveTo(x + 2 * s, y - 9 * s, x + 7 * s, y - 17 * s);
+    ctx.lineTo(x - 2 * s, y + 17 * s);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 1 * s, y - 3 * s);
+    ctx.quadraticCurveTo(x + 7 * s, y + 0.5 * s, x + 10 * s, y - 6 * s);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (id === "triplet") {
+    ctx.lineWidth = 3.6 * s;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const cx = x + (i - 1) * 15 * s;
+      const cy = y + 8 * s - i * 1.6 * s;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 7.4 * s, 5.4 * s, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 6.4 * s, cy - 1.5 * s);
+      ctx.lineTo(cx + 6.4 * s, y - 26 * s);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 4 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - 9 * s, y - 26 * s);
+    ctx.lineTo(x + 22 * s, y - 26 * s);
+    ctx.stroke();
+    ctx.font = `${12 * s}px "Jua", "Noto Sans KR", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("3", x + 6 * s, y - 35 * s);
+    ctx.restore();
+    return;
+  }
+
+  if (id === "tie") {
+    ctx.lineWidth = 3.4 * s;
+    ctx.lineCap = "round";
+    for (const dx of [-12 * s, 12 * s]) {
+      ctx.beginPath();
+      ctx.ellipse(x + dx, y, 9 * s, 6.6 * s, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + dx + 7.8 * s, y - 1.5 * s);
+      ctx.lineTo(x + dx + 7.8 * s, y - 26 * s);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x - 8 * s, y + 9 * s);
+    ctx.bezierCurveTo(x - 4 * s, y + 17 * s, x + 4 * s, y + 17 * s, x + 8 * s, y + 9 * s);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
   const hollow = id === "whole" || id === "half" || id === "dottedHalf";
   const headX = id === "dottedHalf" ? x - 4 * s : x;
   if (id !== "whole") {
@@ -377,7 +561,7 @@ export function drawSymbolCanvas(
     ctx.fill();
   }
 
-  if (id === "dottedHalf") {
+  if (id === "dottedHalf" || id === "dottedQuarter") {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(headX + 20 * s, y + 2 * s, 3.8 * s, 0, Math.PI * 2);

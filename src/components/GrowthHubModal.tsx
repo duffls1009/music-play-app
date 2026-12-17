@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { soundEngine } from "../audio/soundEngine";
 import { StaffCard, SymbolSvg } from "./MusicNotation";
+import { computeEarAbility } from "../data/earTraining";
 import {
   getDailyQuests,
   getMasteryStatus,
@@ -83,9 +84,20 @@ function buildSmartReviewQuestions(progress: AppProgress): ReviewQuestion[] {
     const sItem = selectedSymbols[i];
     const askBeat = i % 2 === 1;
     if (askBeat) {
-      const beatPool = ["4박", "3박", "2박", "1박", "½박", "¼박", "4박 쉬기", "2박 쉬기", "1박 쉬기", "½박 쉬기"].filter(
-        (b) => b !== sItem.beatLabel && (sItem.kind === "rest") === b.includes("쉬기")
-      );
+      const beatPool = [
+        "4박",
+        "3박",
+        "2박",
+        "1½박",
+        "1박",
+        "½박",
+        "¼박",
+        "4박 쉬기",
+        "2박 쉬기",
+        "1박 쉬기",
+        "½박 쉬기",
+        "¼박 쉬기"
+      ].filter((b) => b !== sItem.beatLabel && (sItem.kind === "rest") === b.includes("쉬기"));
       const others = beatPool.sort(() => Math.random() - 0.5).slice(0, 3);
       questions.push({
         kind: "symbol",
@@ -160,6 +172,7 @@ export function GrowthHubModal({
   const dailyCounts = progress.daily.date === today ? progress.daily.counts : {};
   const dailyClaimed = progress.daily.date === today ? progress.daily.claimed : {};
   const rank = getRankInfo(progress.totalStars);
+  const earAbility = computeEarAbility(progress.earSkill);
 
   const startNewReview = () => {
     soundEngine.ensureAudio();
@@ -276,6 +289,43 @@ export function GrowthHubModal({
                     : "최고 등급 '피아노 마에스트로'를 달성했어요! ★"}
                 </small>
               </div>
+            </div>
+
+            <h3 className="hub-subtitle">🎧 청음 능력치</h3>
+            <div className="hub-ear-card">
+              <div className="row spread">
+                <strong>
+                  {earAbility.grade.emoji} {earAbility.grade.label} · 종합 {earAbility.overall}점
+                </strong>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  onClick={() => {
+                    onNavigateMode("ear");
+                    onClose();
+                  }}
+                >
+                  청음 연습 ▶
+                </button>
+              </div>
+              <div className="ear-bars">
+                {earAbility.sections.map((sec) => (
+                  <div key={sec.key} className="ear-bar-row">
+                    <span className="ear-bar-label">
+                      {sec.track === "melody" ? "🎵" : "🎶"} {sec.label}
+                    </span>
+                    <div className="ear-bar">
+                      <i style={{ width: `${sec.score}%` }} />
+                    </div>
+                    <span className="ear-bar-value">
+                      {sec.accuracyPct === null ? "미시작" : `${sec.score}%`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <small>
+                도달: 단음 {earAbility.reach.melody} · 화음 {earAbility.reach.harmony}
+              </small>
             </div>
 
             <h3 className="hub-subtitle">오늘의 음악 미션 (매일 새로워져요!)</h3>
@@ -539,7 +589,7 @@ export function GrowthHubModal({
         {tab === "badges" && (
           <div className="hub-body">
             <p className="lead" style={{ margin: "4px 0 12px" }}>
-              놀이를 즐기면서 12개의 음악 스티커 배지를 모두 모아보세요!
+              놀이를 즐기면서 {MUSIC_BADGES.length}개의 음악 스티커 배지를 모두 모아보세요!
             </p>
             <div className="badge-grid">
               {MUSIC_BADGES.map((b) => {

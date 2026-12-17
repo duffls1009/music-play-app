@@ -1,5 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
+import { computeEarAbility } from "../data/earTraining";
 import { MOLE_LEVELS, SHOOT_STAGES } from "../data/musicTheory";
+import { RHYTHM_STAGES } from "../data/rhythmPatterns";
 import { SONGS } from "../data/songs";
 import { parseBackup } from "../store/useAppStore";
 import type { AppProgress, AppSettings, InstrumentTimbre, ShootFireMode, ThemeMode } from "../types/music";
@@ -93,6 +95,8 @@ export function SettingsModal({
   const moleCount = Object.keys(progress.moleCleared).length;
   const shootCount = Object.keys(progress.shootCleared).length;
   const songCount = Object.keys(progress.songsCleared).length;
+  const rhythmCount = Object.keys(progress.rhythmBest.stageClears ?? {}).length;
+  const earAbility = computeEarAbility(progress.earSkill);
 
   return (
     <div
@@ -134,15 +138,21 @@ export function SettingsModal({
               </strong>
             </div>
             <div className="stat-tile">
+              <span>리듬 따라 치기</span>
+              <strong>
+                {rhythmCount} / {RHYTHM_STAGES.length}단계
+              </strong>
+            </div>
+            <div className="stat-tile">
               <span>동요 완성</span>
               <strong>
                 {songCount} / {SONGS.length}곡
               </strong>
             </div>
             <div className="stat-tile">
-              <span>소리 맞히기 최고</span>
+              <span>청음 능력치</span>
               <strong>
-                {Math.max(progress.earBest["5"], progress.earBest["7"], progress.earBest["8"])} / 10
+                {earAbility.grade.emoji} {earAbility.grade.label} · {earAbility.overall}점
               </strong>
             </div>
             <div className="stat-tile">
@@ -315,8 +325,8 @@ export function SettingsModal({
         <div className="settings-section">
           <h3>기록 백업 &amp; 복원</h3>
           <p style={{ margin: "0 0 8px", fontSize: 12.5, color: "var(--sub)", lineHeight: 1.45 }}>
-            별·클리어한 단계·최고 점수·도감·미션·설정을 JSON 파일 하나로 저장해 두고, 다른 기기나
-            새로 설치한 앱에서 그대로 되살릴 수 있어요.
+            별·클리어한 단계·최고 점수·도감·미션·설정·청음 능력치를 JSON 파일 하나로 저장해 두고,
+            다른 기기나 새로 설치한 앱에서 그대로 되살릴 수 있어요.
           </p>
           <div className="row">
             <button type="button" className="ghost-btn" onClick={handleExport}>

@@ -6,14 +6,14 @@ import { GrowthHubModal, type GrowthTab } from "./components/GrowthHubModal";
 import { PianoKeyboard } from "./components/PianoKeyboard";
 import { SettingsModal } from "./components/SettingsModal";
 import { getDailyQuests, getRankInfo, getTodayKey, MUSIC_BADGES } from "./data/learningMeta";
-import { EarGame, type EarGameHandle } from "./games/EarGame";
+import { EarGame } from "./games/EarGame";
 import { FreePlayGame, type FreePlayHandle } from "./games/FreePlayGame";
 import { MoleGame } from "./games/MoleGame";
 import { NoteShooterGame } from "./games/NoteShooterGame";
 import { RhythmGame } from "./games/RhythmGame";
 import { SongGame, type SongGameHandle } from "./games/SongGame";
 import { useAppStore } from "./store/useAppStore";
-import type { GameMode } from "./types/music";
+import type { EarTrack, GameMode } from "./types/music";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,15 +29,15 @@ const MODES: Array<{ id: GameMode; ico: string; name: string; desc: string }> = 
   { id: "free", ico: "♬", name: "자유 연주", desc: "음색·메트로놈·녹음" }
 ];
 
-const PIANO_HINTS: Record<"ear" | "song" | "free", string> = {
-  ear: "소리를 듣고, 같은 소리의 건반을 눌러보세요. (키보드 A S D F G H J K)",
+const PIANO_HINTS: Record<"song" | "free", string> = {
   song: "반짝이는 건반을 순서대로 눌러보세요. (키보드 A S D F G H J K)",
   free: "건반을 톡톡 눌러보세요. 검은 건반도 소리가 나요! (키보드 A S D F G H J K)"
 };
 
 /**
  * 선생님이 링크/QR로 숙제를 지정할 때 쓰는 주소 파라미터.
- *   ?game=mole&level=7   ?game=shoot&stage=2   ?game=song&song=ohsusanna
+ *   ?game=mole&level=7   ?game=shoot&stage=10   ?game=rhythm&stage=7
+ *   ?game=ear&track=harmony&stage=3   ?game=song&song=ohsusanna
  * `?level=7` 만 있으면 두더지, `?song=id` 만 있으면 동요로 바로 열린다.
  */
 const GAME_ALIASES: Record<string, GameMode> = {
@@ -62,7 +62,8 @@ const GAME_ALIASES: Record<string, GameMode> = {
 interface LaunchParams {
   mode: GameMode | null;
   moleLevel?: number;
-  shootStage?: number;
+  stage?: number;
+  earTrack?: EarTrack;
   songId?: string;
 }
 
@@ -75,11 +76,18 @@ function parseLaunchParams(): LaunchParams {
   const levelRaw = (params.get("level") ?? "").trim();
   const moleLevel = /^\d+$/.test(levelRaw) ? Number(levelRaw) : undefined;
   const stageRaw = (params.get("stage") ?? "").trim();
-  const shootStage = /^\d+$/.test(stageRaw) ? Number(stageRaw) : undefined;
+  const stage = /^\d+$/.test(stageRaw) ? Number(stageRaw) : undefined;
+  const trackRaw = (params.get("track") ?? "").trim().toLowerCase();
+  const earTrack: EarTrack | undefined =
+    trackRaw === "harmony" || trackRaw === "화음" || trackRaw === "chord"
+      ? "harmony"
+      : trackRaw === "melody" || trackRaw === "단음" || trackRaw === "선율"
+        ? "melody"
+        : undefined;
   const songId = params.get("song")?.trim() || undefined;
 
-  const mode = alias ?? (moleLevel ? "mole" : shootStage ? "shoot" : songId ? "song" : null);
-  return { mode, moleLevel, shootStage, songId };
+  const mode = alias ?? (moleLevel ? "mole" : stage ? "shoot" : songId ? "song" : null);
+  return { mode, moleLevel, stage, earTrack, songId };
 }
 
 export function App() {
@@ -88,10 +96,11 @@ export function App() {
     addStars,
     recordMoleClear,
     recordShootResult,
-    recordEarBest,
     recordSongClear,
     recordBeatQuizBest,
     recordRhythmStage,
+    recordEarAnswer,
+    recordEarRound,
     recordNoteMastery,
     recordSymbolMastery,
     recordQuestProgress,
@@ -106,11 +115,13 @@ export function App() {
   // 링크로 지정된 레벨·단계·곡은 처음 한 번만 적용한다
   const [launchTarget, setLaunchTarget] = useState<{
     moleLevel?: number;
-    shootStage?: number;
+    stage?: number;
+    earTrack?: EarTrack;
     songId?: string;
   }>(() => ({
     moleLevel: launch.moleLevel,
-    shootStage: launch.shootStage,
+    stage: launch.stage,
+    earTrack: launch.earTrack,
     songId:
       launch.songId ??
       (launch.mode === "song" && launch.moleLevel ? String(launch.moleLevel) : undefined)
@@ -125,12 +136,11 @@ export function App() {
   const prevBadgesRef = useRef<string[]>(progress.unlockedBadges);
 
   useEffect(() => {
-    if (!launchTarget.moleLevel && !launchTarget.shootStage && !launchTarget.songId) return;
-    setLaunchTarget({ moleLevel: undefined, shootStage: undefined, songId: undefined });
+    if (!launchTarget.moleLevel && !launchTarget.stage && !launchTarget.songId) return;
+    setLaunchTarget({ moleLevel: undefined, stage: undefined, songId: undefined });
   }, [launchTarget]);
 
   // Shared piano states
-  const [earDimAfter, setEarDimAfter] = useState<number | null>(5);
   const [songHintKey, setSongHintKey] = useState<number | null>(null);
   const [flashKeys, setFlashKeys] = useState<number[]>([]);
   const [shakeKey, setShakeKey] = useState<number | null>(null);
@@ -139,7 +149,6 @@ export function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installDismissed, setInstallDismissed] = useState(false);
 
-  const earRef = useRef<EarGameHandle | null>(null);
   const songRef = useRef<SongGameHandle | null>(null);
   const freeRef = useRef<FreePlayHandle | null>(null);
 
@@ -294,8 +303,7 @@ export function App() {
   const handleWhitePress = useCallback(
     (index: number, el: HTMLButtonElement | null) => {
       soundEngine.ensureAudio();
-      if (mode === "ear") earRef.current?.handleKeyPress(index, el);
-      else if (mode === "song") songRef.current?.handleKeyPress(index, el);
+      if (mode === "song") songRef.current?.handleKeyPress(index, el);
       else if (mode === "free") freeRef.current?.handleWhitePress(index, el);
     },
     [mode]
@@ -329,7 +337,7 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || settingsOpen || growthOpen) return;
-      if (mode !== "ear" && mode !== "song" && mode !== "free") return;
+      if (mode !== "song" && mode !== "free") return;
       const idx = "asdfghjk".indexOf(e.key.toLowerCase());
       if (idx >= 0) {
         handleWhitePress(idx, null);
@@ -340,7 +348,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [growthOpen, handleFlashKeys, handleWhitePress, mode, settingsOpen]);
 
-  const showPiano = mode === "ear" || mode === "song" || mode === "free";
+  const showPiano = mode === "song" || mode === "free";
   const today = getTodayKey();
   const dailyQuests = getDailyQuests(today);
   const dailyCounts = progress.daily.date === today ? progress.daily.counts : {};
@@ -576,7 +584,7 @@ export function App() {
             onTogglePractice={() =>
               updateSettings({ practiceMode: !progress.settings.practiceMode })
             }
-            initialStage={launchTarget.shootStage}
+            initialStage={launchTarget.stage}
             onAddStars={handleAddStars}
             onRecordResult={recordShootResult}
             onSymbolResult={recordSymbolMastery}
@@ -586,15 +594,15 @@ export function App() {
 
         {mode === "ear" && (
           <EarGame
-            ref={earRef}
-            bestMap={progress.earBest}
+            earSkill={progress.earSkill}
+            initialTrack={launchTarget.earTrack}
+            initialStage={launchTarget.stage}
             onAddStars={handleAddStars}
-            onRecordBest={recordEarBest}
+            onRecordAnswer={recordEarAnswer}
+            onRecordRound={recordEarRound}
             onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
             onFloatNote={spawnFloatNote}
             onBurst={spawnBurst}
-            onLevelChange={(lv) => setEarDimAfter(lv)}
-            onShakeKey={handleShakeKey}
           />
         )}
 
@@ -620,6 +628,7 @@ export function App() {
           <RhythmGame
             rhythmBest={progress.rhythmBest}
             symbolMastery={progress.mastery.symbols}
+            initialStage={launchTarget.stage}
             onAddStars={handleAddStars}
             onRecordStage={recordRhythmStage}
             onRecordBeatQuizBest={recordBeatQuizBest}
@@ -646,7 +655,7 @@ export function App() {
         {showPiano && (
           <PianoKeyboard
             hintKey={mode === "song" ? songHintKey : null}
-            dimAfter={mode === "ear" ? earDimAfter : null}
+            dimAfter={null}
             enableBlacks={mode === "free"}
             hideLabels={mode === "free" && !progress.settings.showKeyLabels}
             flashKeys={flashKeys}

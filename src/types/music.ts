@@ -16,13 +16,17 @@ export type NoteSymbolId =
   | "whole"
   | "dottedHalf"
   | "half"
+  | "dottedQuarter"
   | "quarter"
   | "eighth"
   | "sixteenth"
+  | "triplet"
+  | "tie"
   | "wholeRest"
   | "halfRest"
   | "quarterRest"
-  | "eighthRest";
+  | "eighthRest"
+  | "sixteenthRest";
 
 export interface WhiteNote {
   index: number;
@@ -80,6 +84,14 @@ export interface ShootStage {
   chip: string;
   sub: string;
   desc: string;
+  /**
+   * 박자 계산(총 박 수) 문제로 내려올 두 기호 조합.
+   * 이 값이 있으면 화면에는 두 기호가 함께 그려지고,
+   * 같은 '박자 값'을 가진 무기를 골라야 맞힐 수 있어요.
+   */
+  quizPairs?: NoteSymbolId[][];
+  /** 이 단계에서 박자 계산 문제가 나올 확률(0~1). 없으면 0. */
+  quizRate?: number;
 }
 
 export interface SongNote {
@@ -138,11 +150,34 @@ export interface DailyQuestProgress {
   claimed: Record<string, boolean>;
 }
 
+export type EarTrack = "melody" | "harmony";
+
+/** 단음·화음 청음 단계 하나의 누적 기록. */
+export interface EarStageStat {
+  /** 완주한 판(라운드) 수 */
+  rounds: number;
+  /** 시도한 문제 수 */
+  answered: number;
+  /** 맞힌 문제 수 */
+  correct: number;
+  /** 한 판(10문제) 최고 정답 수 */
+  bestRound: number;
+  /** 마지막으로 푼 시각(ms) */
+  lastPlayed: number;
+}
+
+export interface EarSkill {
+  melody: Record<string, EarStageStat>;
+  harmony: Record<string, EarStageStat>;
+}
+
 export interface AppProgress {
   totalStars: number;
   moleCleared: Record<number, { bestScore: number; clears: number }>;
   shootCleared: Record<number, { bestScore: number; bestCombo: number }>;
   earBest: Record<"5" | "7" | "8", number>;
+  /** 단음(선율)·화음(화성) 청음 능력치 기록 */
+  earSkill: EarSkill;
   songsCleared: Record<string, number>;
   rhythmBest: {
     challengeScore: number;

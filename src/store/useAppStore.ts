@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { evaluateBadges, getTodayKey, getYesterdayKey } from "../data/learningMeta";
-import type { AppProgress, AppSettings, MasteryEntry, NoteSymbolId } from "../types/music";
+import { emptyStageStat } from "../data/earTraining";
+import type {
+  AppProgress,
+  AppSettings,
+  EarSkill,
+  EarStageStat,
+  EarTrack,
+  MasteryEntry,
+  NoteSymbolId
+} from "../types/music";
 
 export const STORAGE_KEY = "piano_playroom_v1";
 
@@ -41,6 +50,7 @@ export function createInitialProgress(): AppProgress {
     moleCleared: {},
     shootCleared: {},
     earBest: { "5": 0, "7": 0, "8": 0 },
+    earSkill: { melody: {}, harmony: {} },
     songsCleared: {},
     rhythmBest: {
       challengeScore: 0,
@@ -68,6 +78,57 @@ export function createInitialProgress(): AppProgress {
   };
 }
 
+function sanitizeEarSkill(input?: Partial<EarSkill> | null): EarSkill {
+  const out: EarSkill = { melody: {}, harmony: {} };
+  const tracks: EarTrack[] = ["melody", "harmony"];
+  for (const track of tracks) {
+    const src = input?.[track];
+    if (!src || typeof src !== "object") continue;
+    for (const [id, raw] of Object.entries(src)) {
+      if (!raw || typeof raw !== "object") continue;
+      const stat = raw as Partial<EarStageStat>;
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+      const answered = num(stat.answered);
+      const correct = Math.min(answered, num(stat.correct));
+      out[track][id] = {
+        rounds: num(stat.rounds),
+        answered,
+        correct,
+        bestRound: answered > 0 ? Math.min(10, num(stat.bestRound)) : 0,
+        lastPlayed: num(stat.lastPlayed)
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * 2차 업그레이드: 예전 '소리 맞히기(5·7·8음)' 기록을 새 단음 트랙(1음) 기록으로 옮겨 담는다.
+ * 화음 기록은 없던 것이므로 비워 둔다.
+ */
+function migrateLegacyEar(
+  earBest: Partial<Record<"5" | "7" | "8", number>> | undefined,
+  earSkill: EarSkill
+): EarSkill {
+  if (Object.keys(earSkill.melody).length > 0 || Object.keys(earSkill.harmony).length > 0) {
+    return earSkill;
+  }
+  const legacy = Math.max(earBest?.["5"] ?? 0, earBest?.["7"] ?? 0, earBest?.["8"] ?? 0);
+  if (legacy <= 0) return earSkill;
+  return {
+    melody: {
+      m1: {
+        rounds: 1,
+        answered: 10,
+        correct: legacy,
+        bestRound: legacy,
+        lastPlayed: 0
+      }
+    },
+    harmony: {}
+  };
+}
+
 /**
  * 저장된 값(또는 백업 파일의 progress)을 안전한 AppProgress로 다듬는다.
  * 없는 항목은 기본값으로 채우고, 형식이 어긋난 값은 버린다.
@@ -88,6 +149,7 @@ export function sanitizeProgress(input?: Partial<AppProgress> | null): AppProgre
         "7": parsed.earBest?.["7"] ?? 0,
         "8": parsed.earBest?.["8"] ?? 0
       },
+      earSkill: migrateLegacyEar(parsed.earBest, sanitizeEarSkill(parsed.earSkill)),
       songsCleared: migrateSongKeys(
         parsed.songsCleared && typeof parsed.songsCleared === "object" ? parsed.songsCleared : {}
       ),
@@ -267,6 +329,54 @@ export function useAppStore() {
     );
   }, []);
 
+  /** 청음 한 문제의 정답/오답을 단계별 기록에 쌓는다. */
+  const recordEarAnswer = useCallback((track: EarTrack, stageId: string, correct: boolean) => {
+    setProgress((prev) => {
+      const map = prev.earSkill?.[track] ?? {};
+      const cur = map[stageId] ?? emptyStageStat();
+      return withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        earSkill: {
+          ...prev.earSkill,
+          [track]: {
+            ...map,
+            [stageId]: {
+              ...cur,
+              answered: cur.answered + 1,
+              correct: cur.correct + (correct ? 1 : 0),
+              lastPlayed: Date.now()
+            }
+          }
+        }
+      });
+    });
+  }, []);
+
+  /** 한 판(10문제)을 마쳤을 때 판 수·최고 정답 수를 기록한다. */
+  const recordEarRound = useCallback((track: EarTrack, stageId: string, roundCorrect: number) => {
+    setProgress((prev) => {
+      const map = prev.earSkill?.[track] ?? {};
+      const cur = map[stageId] ?? emptyStageStat();
+      return withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        earSkill: {
+          ...prev.earSkill,
+          [track]: {
+            ...map,
+            [stageId]: {
+              ...cur,
+              rounds: cur.rounds + 1,
+              bestRound: Math.max(cur.bestRound, roundCorrect),
+              lastPlayed: Date.now()
+            }
+          }
+        }
+      });
+    });
+  }, []);
+
   const recordSongClear = useCallback((songId: string) => {
     setProgress((prev) =>
       withBadges({
@@ -439,6 +549,8 @@ export function useAppStore() {
     recordMoleClear,
     recordShootResult,
     recordEarBest,
+    recordEarAnswer,
+    recordEarRound,
     recordSongClear,
     recordRhythmChallenge,
     recordRhythmMelodyClear,

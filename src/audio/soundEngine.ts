@@ -170,6 +170,38 @@ class SoundEngine {
     });
   }
 
+  /**
+   * 2~4음을 동시에 맑고 균형 있게 울린다.
+   * 음이 많을수록 한 음의 음량을 1/√n 로 줄여 합이 커지지 않게(클리핑 방지) 한다.
+   */
+  public playChord(midis: number[], when = 0, dur = 1.8) {
+    if (!midis.length) return;
+    const n = midis.length;
+    const per = Math.min(0.5, 0.56 / Math.sqrt(n));
+    midis.forEach((m, idx) => {
+      // 아주 짧게 시차를 두면 화음이 더 또렷하게 들린다.
+      this.playMidi(m, when + idx * 0.012, dur, per);
+    });
+  }
+
+  /** 여러 음을 차례로(아르페지오) 울린다. */
+  public playArpeggio(midis: number[], when = 0, noteSec = 0.34, dur = 1.1) {
+    if (!midis.length) return;
+    const per = Math.min(0.46, 0.52 / Math.sqrt(midis.length));
+    midis.forEach((m, idx) => {
+      this.playMidi(m, when + idx * noteSec, dur, per);
+    });
+  }
+
+  /** 멜로디(선율)를 차례로 울린다. 마지막 음은 조금 길게 남긴다. */
+  public playSequence(midis: number[], when = 0, noteSec = 0.56) {
+    if (!midis.length) return;
+    midis.forEach((m, idx) => {
+      const last = idx === midis.length - 1;
+      this.playMidi(m, when + idx * noteSec, last ? 1.2 : noteSec * 0.95, 0.5);
+    });
+  }
+
   public playFanfare() {
     [0, 2, 4, 7].forEach((n, idx) => {
       this.playWhiteNote(n, idx * 0.11, 1.1);
