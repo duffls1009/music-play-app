@@ -10,6 +10,8 @@ interface NoteShooterGameProps {
   onChangeFireMode: (mode: ShootFireMode) => void;
   onAddStars: (n: number) => void;
   onRecordResult: (stage: number, score: number, combo: number) => void;
+  onSymbolResult?: (id: NoteSymbolId, correct: boolean) => void;
+  onQuestEvent?: (questId: string) => void;
 }
 
 interface Enemy {
@@ -96,7 +98,9 @@ export function NoteShooterGame({
   fireMode,
   onChangeFireMode,
   onAddStars,
-  onRecordResult
+  onRecordResult,
+  onSymbolResult,
+  onQuestEvent
 }: NoteShooterGameProps) {
   const [stageNum, setStageNum] = useState(1);
   const [ammo, setAmmo] = useState<NoteSymbolId>("quarter");
@@ -134,6 +138,10 @@ export function NoteShooterGame({
   fireModeRef.current = fireMode;
   const labelModeRef = useRef<ShootLabelMode>(labelMode);
   labelModeRef.current = labelMode;
+  const onSymbolResultRef = useRef(onSymbolResult);
+  onSymbolResultRef.current = onSymbolResult;
+  const onQuestEventRef = useRef(onQuestEvent);
+  onQuestEventRef.current = onQuestEvent;
 
   const stateRef = useRef({
     stage: 1,
@@ -493,6 +501,7 @@ export function NoteShooterGame({
       if (cleared) {
         onAddStars(3);
         onRecordResult(s.stage, s.score, s.best);
+        onQuestEventRef.current?.("shoot_clear");
         soundEngine.playFanfare();
         if (s.stage < SHOOT_STAGES.length) {
           setOverlay({
@@ -538,6 +547,7 @@ export function NoteShooterGame({
         e.shakeUntil = now + 360;
         e.flashUntil = now + 150;
         soundEngine.playWrong();
+        onSymbolResultRef.current?.(e.type, false);
         explode(bullet.x, bullet.y, "#c9d2ff", 5);
         setMsg(`앗, 저건 ${meta.name}예요! 아래에서 ${meta.name}를 골라요.`);
         syncHud();
@@ -555,6 +565,7 @@ export function NoteShooterGame({
         setMsg(`큰 ${meta.name}예요. 한 번 더 맞혀요!`);
       } else {
         s.hits++;
+        onSymbolResultRef.current?.(e.type, true);
         const gained = (e.big ? 250 : 100) + Math.min(100, (s.combo - 1) * 10);
         s.score += gained;
         explode(e.x + e.dx, e.y, meta.color, e.big ? 22 : 14);
@@ -653,6 +664,7 @@ export function NoteShooterGame({
         if (!s.finishing && e.y > s.h - 102) {
           explode(e.x + e.dx, s.h - 82, "#fb7185", 12);
           s.enemies.splice(i, 1);
+          onSymbolResultRef.current?.(e.type, false);
           loseHeart(`${getSymbolMeta(e.type).name}를 놓쳤어요!`, now);
           continue;
         }

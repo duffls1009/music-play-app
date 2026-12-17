@@ -2,13 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { StaffCard } from "../components/MusicNotation";
+import { makeStaffNoteKey } from "../data/learningMeta";
 import { MOLE_LEVELS } from "../data/musicTheory";
-import type { StaffNote } from "../types/music";
+import type { MasteryEntry, StaffNote } from "../types/music";
 
 interface MoleGameProps {
   clearedMap: Record<number, { bestScore: number; clears: number }>;
+  noteMastery?: Record<string, MasteryEntry>;
   onAddStars: (n: number) => void;
   onRecordClear: (level: number, score: number) => void;
+  onNoteResult?: (noteKey: string, correct: boolean) => void;
+  onQuestEvent?: (questId: string) => void;
   onBurst: (el: HTMLElement | null) => void;
 }
 
@@ -32,7 +36,15 @@ const CATCH_PRAISES = [
   "정확해요! 다음 음도 가볼까요?"
 ];
 
-export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: MoleGameProps) {
+export function MoleGame({
+  clearedMap,
+  noteMastery,
+  onAddStars,
+  onRecordClear,
+  onNoteResult,
+  onQuestEvent,
+  onBurst
+}: MoleGameProps) {
   const [levelNum, setLevelNum] = useState(1);
   const [running, setRunning] = useState(false);
   const [score, setScore] = useState(0);
@@ -57,6 +69,8 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
   const timersRef = useRef<number[]>([]);
 
   const skyRef = useRef<HTMLDivElement | null>(null);
+  const noteMasteryRef = useRef(noteMastery);
+  noteMasteryRef.current = noteMastery;
 
   const clearAllTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -89,12 +103,32 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
 
   const pickTarget = useCallback((lvNum: number): StaffNote => {
     const lv = MOLE_LEVELS[lvNum - 1];
-    let note = lv.pool[0];
-    let guard = 0;
-    do {
-      note = lv.pool[Math.floor(Math.random() * lv.pool.length)];
-      guard++;
-    } while (note.name === lastNameRef.current && lv.pool.length > 1 && guard < 20);
+    const masteryMap = noteMasteryRef.current ?? {};
+    const candidates =
+      lv.pool.length > 1
+        ? lv.pool.filter((n) => n.name !== lastNameRef.current)
+        : lv.pool;
+
+    // Weighted spaced repetition: weak notes appear 2.6x more often
+    const weights = candidates.map((n) => {
+      const m = masteryMap[makeStaffNoteKey(n)];
+      if (!m || m.correct + m.wrong === 0) return 1.4;
+      const acc = m.correct / (m.correct + m.wrong);
+      if (m.wrong > m.correct || acc < 0.7) return 2.6;
+      if (m.correct >= 3 && acc >= 0.85) return 1.0;
+      return 1.5;
+    });
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * totalW;
+    let note = candidates[0];
+    for (let i = 0; i < candidates.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        note = candidates[i];
+        break;
+      }
+    }
+
     lastNameRef.current = note.name;
     targetRef.current = note;
     setTarget(note);
@@ -154,6 +188,7 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
 
       schedule(() => {
         if (!runningRef.current || lockedRef.current) return;
+        onNoteResult?.(makeStaffNoteKey(note), false);
         setRevealName(note.name);
         setHoles(EMPTY_HOLES);
         comboRef.current = 0;
@@ -231,6 +266,7 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
       setScore(nextScore);
 
       soundEngine.playMidi(currentTarget.midi, 0, 1.25, 0.52);
+      onNoteResult?.(makeStaffNoteKey(currentTarget), true);
       onBurst(el);
 
       if (nextCaught >= lv.goal) {
@@ -238,6 +274,7 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
         setRunning(false);
         onAddStars(3);
         onRecordClear(lv.level, nextScore);
+        onQuestEvent?.("mole_clear");
         soundEngine.playFanfare();
         if (lv.level < MOLE_LEVELS.length) {
           setShowNextBtn(true);
@@ -261,6 +298,7 @@ export function MoleGame({ clearedMap, onAddStars, onRecordClear, onBurst }: Mol
       setCombo(0);
       setScore(nextScore);
       soundEngine.playWrong();
+      onNoteResult?.(makeStaffNoteKey(currentTarget), false);
       setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, wrong: true } : h)));
       setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${currentTarget.name}' 자리를 봐요!`);
       schedule(() => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AppProgress, AppSettings } from "../types/music";
+import { evaluateBadges, getTodayKey, getYesterdayKey } from "../data/learningMeta";
+import type { AppProgress, AppSettings, MasteryEntry, NoteSymbolId } from "../types/music";
 
 const STORAGE_KEY = "piano_playroom_v1";
 
@@ -28,6 +29,21 @@ export function createInitialProgress(): AppProgress {
       beatQuizBest: 0,
       stageClears: {}
     },
+    streak: {
+      current: 0,
+      best: 0,
+      lastActiveDate: null
+    },
+    daily: {
+      date: getTodayKey(),
+      counts: {},
+      claimed: {}
+    },
+    mastery: {
+      notes: {},
+      symbols: {}
+    },
+    unlockedBadges: [],
     settings: { ...DEFAULT_SETTINGS }
   };
 }
@@ -38,7 +54,10 @@ function loadProgress(): AppProgress {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<AppProgress>;
-    return {
+    const today = getTodayKey();
+    const sameDay = parsed.daily?.date === today;
+
+    const loaded: AppProgress = {
       totalStars: typeof parsed.totalStars === "number" && parsed.totalStars >= 0 ? parsed.totalStars : 0,
       moleCleared: parsed.moleCleared && typeof parsed.moleCleared === "object" ? parsed.moleCleared : {},
       shootCleared: parsed.shootCleared && typeof parsed.shootCleared === "object" ? parsed.shootCleared : {},
@@ -55,14 +74,72 @@ function loadProgress(): AppProgress {
         beatQuizBest: parsed.rhythmBest?.beatQuizBest ?? 0,
         stageClears: parsed.rhythmBest?.stageClears ?? {}
       },
+      streak: {
+        current: parsed.streak?.current ?? 0,
+        best: parsed.streak?.best ?? 0,
+        lastActiveDate: parsed.streak?.lastActiveDate ?? null
+      },
+      daily: sameDay
+        ? {
+            date: today,
+            counts: parsed.daily?.counts ?? {},
+            claimed: parsed.daily?.claimed ?? {}
+          }
+        : {
+            date: today,
+            counts: {},
+            claimed: {}
+          },
+      mastery: {
+        notes: parsed.mastery?.notes ?? {},
+        symbols: parsed.mastery?.symbols ?? {}
+      },
+      unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {})
       }
     };
+
+    loaded.unlockedBadges = evaluateBadges(loaded);
+    return loaded;
   } catch {
     return base;
   }
+}
+
+function bumpStreak(streak: AppProgress["streak"]): AppProgress["streak"] {
+  const today = getTodayKey();
+  if (streak.lastActiveDate === today) return streak;
+  const yesterday = getYesterdayKey();
+  const nextCurrent = streak.lastActiveDate === yesterday ? streak.current + 1 : 1;
+  return {
+    current: nextCurrent,
+    best: Math.max(streak.best, nextCurrent),
+    lastActiveDate: today
+  };
+}
+
+function bumpMastery(
+  map: Record<string, MasteryEntry>,
+  key: string,
+  isCorrect: boolean
+): Record<string, MasteryEntry> {
+  const prev = map[key] ?? { correct: 0, wrong: 0, lastSeen: 0 };
+  return {
+    ...map,
+    [key]: {
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      wrong: prev.wrong + (isCorrect ? 0 : 1),
+      lastSeen: Date.now()
+    }
+  };
+}
+
+function withBadges(next: AppProgress): AppProgress {
+  const badges = evaluateBadges(next);
+  if (badges.length === next.unlockedBadges.length) return next;
+  return { ...next, unlockedBadges: badges };
 }
 
 export function useAppStore() {
@@ -78,17 +155,21 @@ export function useAppStore() {
 
   const addStars = useCallback((stars: number) => {
     if (stars <= 0) return;
-    setProgress((prev) => ({
-      ...prev,
-      totalStars: prev.totalStars + stars
-    }));
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        totalStars: prev.totalStars + stars,
+        streak: bumpStreak(prev.streak)
+      })
+    );
   }, []);
 
   const recordMoleClear = useCallback((level: number, score: number) => {
     setProgress((prev) => {
       const existing = prev.moleCleared[level];
-      return {
+      return withBadges({
         ...prev,
+        streak: bumpStreak(prev.streak),
         moleCleared: {
           ...prev.moleCleared,
           [level]: {
@@ -96,15 +177,16 @@ export function useAppStore() {
             clears: (existing?.clears ?? 0) + 1
           }
         }
-      };
+      });
     });
   }, []);
 
   const recordShootResult = useCallback((stage: number, score: number, combo: number) => {
     setProgress((prev) => {
       const existing = prev.shootCleared[stage];
-      return {
+      return withBadges({
         ...prev,
+        streak: bumpStreak(prev.streak),
         shootCleared: {
           ...prev.shootCleared,
           [stage]: {
@@ -112,62 +194,77 @@ export function useAppStore() {
             bestCombo: Math.max(existing?.bestCombo ?? 0, combo)
           }
         }
-      };
+      });
     });
   }, []);
 
   const recordEarBest = useCallback((level: "5" | "7" | "8", score: number) => {
-    setProgress((prev) => ({
-      ...prev,
-      earBest: {
-        ...prev.earBest,
-        [level]: Math.max(prev.earBest[level] ?? 0, score)
-      }
-    }));
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        earBest: {
+          ...prev.earBest,
+          [level]: Math.max(prev.earBest[level] ?? 0, score)
+        }
+      })
+    );
   }, []);
 
   const recordSongClear = useCallback((songId: string) => {
-    setProgress((prev) => ({
-      ...prev,
-      songsCleared: {
-        ...prev.songsCleared,
-        [songId]: (prev.songsCleared[songId] ?? 0) + 1
-      }
-    }));
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        songsCleared: {
+          ...prev.songsCleared,
+          [songId]: (prev.songsCleared[songId] ?? 0) + 1
+        }
+      })
+    );
   }, []);
 
   const recordRhythmChallenge = useCallback((score: number, combo: number) => {
-    setProgress((prev) => ({
-      ...prev,
-      rhythmBest: {
-        ...prev.rhythmBest,
-        challengeScore: Math.max(prev.rhythmBest.challengeScore, score),
-        challengeCombo: Math.max(prev.rhythmBest.challengeCombo, combo)
-      }
-    }));
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        rhythmBest: {
+          ...prev.rhythmBest,
+          challengeScore: Math.max(prev.rhythmBest.challengeScore, score),
+          challengeCombo: Math.max(prev.rhythmBest.challengeCombo, combo)
+        }
+      })
+    );
   }, []);
 
   const recordRhythmMelodyClear = useCallback((songId: string) => {
-    setProgress((prev) => ({
-      ...prev,
-      rhythmBest: {
-        ...prev.rhythmBest,
-        melodyClears: {
-          ...prev.rhythmBest.melodyClears,
-          [songId]: (prev.rhythmBest.melodyClears[songId] ?? 0) + 1
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        rhythmBest: {
+          ...prev.rhythmBest,
+          melodyClears: {
+            ...prev.rhythmBest.melodyClears,
+            [songId]: (prev.rhythmBest.melodyClears[songId] ?? 0) + 1
+          }
         }
-      }
-    }));
+      })
+    );
   }, []);
 
   const recordBeatQuizBest = useCallback((score: number) => {
-    setProgress((prev) => ({
-      ...prev,
-      rhythmBest: {
-        ...prev.rhythmBest,
-        beatQuizBest: Math.max(prev.rhythmBest.beatQuizBest, score)
-      }
-    }));
+    setProgress((prev) =>
+      withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        rhythmBest: {
+          ...prev.rhythmBest,
+          beatQuizBest: Math.max(prev.rhythmBest.beatQuizBest, score)
+        }
+      })
+    );
   }, []);
 
   const recordRhythmStage = useCallback(
@@ -175,8 +272,9 @@ export function useAppStore() {
       setProgress((prev) => {
         const prevMap = prev.rhythmBest.stageClears ?? {};
         const existing = prevMap[stage];
-        return {
+        return withBadges({
           ...prev,
+          streak: bumpStreak(prev.streak),
           rhythmBest: {
             ...prev.rhythmBest,
             challengeScore: Math.max(prev.rhythmBest.challengeScore, score),
@@ -189,11 +287,73 @@ export function useAppStore() {
               }
             }
           }
-        };
+        });
       });
     },
     []
   );
+
+  const recordNoteMastery = useCallback((noteKey: string, isCorrect: boolean) => {
+    setProgress((prev) => ({
+      ...prev,
+      mastery: {
+        ...prev.mastery,
+        notes: bumpMastery(prev.mastery.notes, noteKey, isCorrect)
+      }
+    }));
+  }, []);
+
+  const recordSymbolMastery = useCallback((symbolId: NoteSymbolId, isCorrect: boolean) => {
+    setProgress((prev) => ({
+      ...prev,
+      mastery: {
+        ...prev.mastery,
+        symbols: bumpMastery(prev.mastery.symbols, symbolId, isCorrect)
+      }
+    }));
+  }, []);
+
+  const recordQuestProgress = useCallback((questKey: string, delta = 1) => {
+    setProgress((prev) => {
+      const today = getTodayKey();
+      const daily =
+        prev.daily.date === today ? prev.daily : { date: today, counts: {}, claimed: {} };
+      return withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        daily: {
+          date: today,
+          counts: {
+            ...daily.counts,
+            [questKey]: (daily.counts[questKey] ?? 0) + delta
+          },
+          claimed: daily.claimed
+        }
+      });
+    });
+  }, []);
+
+  const claimDailyQuest = useCallback((questId: string, rewardStars: number) => {
+    setProgress((prev) => {
+      const today = getTodayKey();
+      const daily =
+        prev.daily.date === today ? prev.daily : { date: today, counts: {}, claimed: {} };
+      if (daily.claimed[questId]) return prev;
+      return withBadges({
+        ...prev,
+        totalStars: prev.totalStars + rewardStars,
+        streak: bumpStreak(prev.streak),
+        daily: {
+          date: today,
+          counts: daily.counts,
+          claimed: {
+            ...daily.claimed,
+            [questId]: true
+          }
+        }
+      });
+    });
+  }, []);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setProgress((prev) => ({
@@ -223,6 +383,10 @@ export function useAppStore() {
     recordRhythmMelodyClear,
     recordBeatQuizBest,
     recordRhythmStage,
+    recordNoteMastery,
+    recordSymbolMastery,
+    recordQuestProgress,
+    claimDailyQuest,
     updateSettings,
     resetProgress
   };

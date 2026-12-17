@@ -116,6 +116,24 @@ export interface AppSettings {
   bgmVolume: number;
 }
 
+export interface MasteryEntry {
+  correct: number;
+  wrong: number;
+  lastSeen: number;
+}
+
+export interface StreakState {
+  current: number;
+  best: number;
+  lastActiveDate: string | null;
+}
+
+export interface DailyQuestProgress {
+  date: string;
+  counts: Record<string, number>;
+  claimed: Record<string, boolean>;
+}
+
 export interface AppProgress {
   totalStars: number;
   moleCleared: Record<number, { bestScore: number; clears: number }>;
@@ -129,5 +147,12 @@ export interface AppProgress {
     beatQuizBest: number;
     stageClears?: Record<number, { bestScore: number; bestAccuracy: number }>;
   };
+  streak: StreakState;
+  daily: DailyQuestProgress;
+  mastery: {
+    notes: Record<string, MasteryEntry>;
+    symbols: Record<string, MasteryEntry>;
+  };
+  unlockedBadges: string[];
   settings: AppSettings;
 }

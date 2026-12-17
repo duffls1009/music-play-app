@@ -4,7 +4,7 @@ import { soundEngine } from "../audio/soundEngine";
 import { drawSymbolCanvas, SymbolSvg } from "../components/MusicNotation";
 import { getSymbolMeta } from "../data/musicTheory";
 import { RHYTHM_STAGES, type RhythmEvent } from "../data/rhythmPatterns";
-import type { NoteSymbolId } from "../types/music";
+import type { MasteryEntry, NoteSymbolId } from "../types/music";
 
 interface RhythmGameProps {
   rhythmBest: {
@@ -14,9 +14,12 @@ interface RhythmGameProps {
     beatQuizBest: number;
     stageClears?: Record<number, { bestScore: number; bestAccuracy: number }>;
   };
+  symbolMastery?: Record<string, MasteryEntry>;
   onAddStars: (n: number) => void;
   onRecordStage: (stage: number, score: number, accuracy: number, combo: number) => void;
   onRecordBeatQuizBest: (score: number) => void;
+  onSymbolResult?: (id: NoteSymbolId, correct: boolean) => void;
+  onQuestEvent?: (questId: string) => void;
   onBurst: (el: HTMLElement | null) => void;
 }
 
@@ -84,11 +87,32 @@ function formatBeats(b: number): string {
   return `${b}박`;
 }
 
-function buildBeatQuestions(): BeatQuestion[] {
+function pickWeightedSymbol(symbolMastery?: Record<string, MasteryEntry>): NoteSymbolId {
+  if (!symbolMastery) {
+    return SYMBOL_QUIZ_POOL[Math.floor(Math.random() * SYMBOL_QUIZ_POOL.length)];
+  }
+  const weights = SYMBOL_QUIZ_POOL.map((id) => {
+    const m = symbolMastery[id];
+    if (!m || m.correct + m.wrong === 0) return 1.5;
+    const acc = m.correct / (m.correct + m.wrong);
+    if (m.wrong > m.correct || acc < 0.75) return 2.8;
+    if (m.correct >= 3 && acc >= 0.85) return 1.0;
+    return 1.6;
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < SYMBOL_QUIZ_POOL.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return SYMBOL_QUIZ_POOL[i];
+  }
+  return SYMBOL_QUIZ_POOL[0];
+}
+
+function buildBeatQuestions(symbolMastery?: Record<string, MasteryEntry>): BeatQuestion[] {
   const qs: BeatQuestion[] = [];
   for (let i = 0; i < 10; i++) {
     if (i % 2 === 0) {
-      const sym = SYMBOL_QUIZ_POOL[Math.floor(Math.random() * SYMBOL_QUIZ_POOL.length)];
+      const sym = pickWeightedSymbol(symbolMastery);
       const meta = getSymbolMeta(sym);
       const askBeat = i % 4 === 0;
       if (askBeat) {
@@ -160,9 +184,12 @@ function roundedRect(
 
 export function RhythmGame({
   rhythmBest,
+  symbolMastery,
   onAddStars,
   onRecordStage,
   onRecordBeatQuizBest,
+  onSymbolResult,
+  onQuestEvent,
   onBurst
 }: RhythmGameProps) {
   const [subTab, setSubTab] = useState<"playalong" | "quiz">("playalong");
@@ -190,7 +217,7 @@ export function RhythmGame({
   const [msg, setMsg] = useState("유튜브 리듬 따라치기처럼 박자 길이에 맞춰 톡! / 꾹~ / 쉿! 해보세요.");
 
   // Beat quiz state
-  const [questions, setQuestions] = useState<BeatQuestion[]>(() => buildBeatQuestions());
+  const [questions, setQuestions] = useState<BeatQuestion[]>(() => buildBeatQuestions(symbolMastery));
   const [qIdx, setQIdx] = useState(0);
   const [qScore, setQScore] = useState(0);
   const [qAnswered, setQAnswered] = useState<string | null>(null);
@@ -210,6 +237,10 @@ export function RhythmGame({
 
   const showSyllablesRef = useRef(showSyllables);
   showSyllablesRef.current = showSyllables;
+  const onSymbolResultRef = useRef(onSymbolResult);
+  onSymbolResultRef.current = onSymbolResult;
+  const onQuestEventRef = useRef(onQuestEvent);
+  onQuestEventRef.current = onQuestEvent;
 
   const engRef = useRef({
     running: false,
@@ -339,6 +370,7 @@ export function RhythmGame({
     const stars = acc >= 90 ? 4 : acc >= 75 ? 3 : acc >= 50 ? 2 : finalScore > 0 ? 1 : 0;
     if (stars > 0) onAddStars(stars);
     onRecordStage(stNum, finalScore, acc, finalBest);
+    onQuestEventRef.current?.("rhythm_clear");
     soundEngine.playFanfare();
     onBurst(wrapRef.current);
 
@@ -430,6 +462,7 @@ export function RhythmGame({
     );
     if (activeRest) {
       activeRest.outcome = "restFail";
+      onSymbolResultRef.current?.(activeRest.symbol, false);
       eng.judgedCount++;
       eng.combo = 0;
       setCombo(0);
@@ -476,6 +509,7 @@ export function RhythmGame({
       setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
 
       soundEngine.playRhythmTap(candidate.symbol);
+      onSymbolResultRef.current?.(candidate.symbol, true);
       spawnSparks(hitX, laneY, meta.color, perfect ? 10 : 6);
       showJudge(perfect ? "완벽해요! ★" : "좋아요! ♪", perfect ? "#ffd34d" : "#ffffff");
     } else {
@@ -511,6 +545,7 @@ export function RhythmGame({
     if (heldRatio >= 0.65) {
       ev.outcome = "perfect";
       ev.holdProgress = 1;
+      onSymbolResultRef.current?.(ev.symbol, true);
       const bonus = ev.symbol === "whole" ? 220 : 160;
       eng.score += bonus;
       soundEngine.playRestSuccess();
@@ -672,6 +707,7 @@ export function RhythmGame({
               if (ev.kind === "rest") {
                 if (nowBeat > ev.startBeat + ev.beats - 0.1) {
                   ev.outcome = "restOk";
+                  onSymbolResultRef.current?.(ev.symbol, true);
                   eng.judgedCount++;
                   eng.hitCount++;
                   eng.combo++;
@@ -685,6 +721,7 @@ export function RhythmGame({
                 }
               } else if (nowBeat > ev.startBeat + missWindowBeats) {
                 ev.outcome = "miss";
+                onSymbolResultRef.current?.(ev.symbol, false);
                 eng.judgedCount++;
                 eng.combo = 0;
                 setCombo(0);
@@ -697,6 +734,7 @@ export function RhythmGame({
               if (nowBeat >= ev.startBeat + ev.beats - 0.08) {
                 ev.outcome = "perfect";
                 ev.holdProgress = 1;
+                onSymbolResultRef.current?.(ev.symbol, true);
                 stopHoldSound();
                 eng.judgedCount++;
                 eng.hitCount++;
@@ -1016,7 +1054,7 @@ export function RhythmGame({
   const restartQuiz = () => {
     soundEngine.ensureAudio();
     bgmPlayer.play("rhythm", 104);
-    setQuestions(buildBeatQuestions());
+    setQuestions(buildBeatQuestions(symbolMastery));
     setQIdx(0);
     setQScore(0);
     setQAnswered(null);
@@ -1033,6 +1071,9 @@ export function RhythmGame({
     const correct = choice === q.answerLabel;
 
     let nextScore = qScore;
+    for (const sym of q.symbols) {
+      onSymbolResultRef.current?.(sym, correct);
+    }
     if (correct) {
       nextScore = qScore + 1;
       setQScore(nextScore);
@@ -1048,6 +1089,7 @@ export function RhythmGame({
       if (qIdx + 1 >= questions.length) {
         setQDone(true);
         onRecordBeatQuizBest(nextScore);
+        onQuestEventRef.current?.("quiz_finish");
         if (nextScore >= 8) {
           onAddStars(2);
           soundEngine.playFanfare();

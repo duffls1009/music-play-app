@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bgmPlayer } from "./audio/bgmPlayer";
 import { soundEngine } from "./audio/soundEngine";
 import { FxLayer, useStageFx } from "./components/FxLayer";
+import { GrowthHubModal, type GrowthTab } from "./components/GrowthHubModal";
 import { PianoKeyboard } from "./components/PianoKeyboard";
 import { SettingsModal } from "./components/SettingsModal";
+import { getDailyQuests, getRankInfo, getTodayKey, MUSIC_BADGES } from "./data/learningMeta";
 import { EarGame, type EarGameHandle } from "./games/EarGame";
 import { FreePlayGame, type FreePlayHandle } from "./games/FreePlayGame";
 import { MoleGame } from "./games/MoleGame";
@@ -43,14 +45,23 @@ export function App() {
     recordSongClear,
     recordBeatQuizBest,
     recordRhythmStage,
+    recordNoteMastery,
+    recordSymbolMastery,
+    recordQuestProgress,
+    claimDailyQuest,
     updateSettings,
     resetProgress
   } = useAppStore();
 
   const [mode, setMode] = useState<GameMode>("mole");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [growthOpen, setGrowthOpen] = useState(false);
+  const [growthTab, setGrowthTab] = useState<GrowthTab>("missions");
+  const [badgeToast, setBadgeToast] = useState<string | null>(null);
   const [screenLocked, setScreenLocked] = useState(false);
   const [starPop, setStarPop] = useState(false);
+
+  const prevBadgesRef = useRef<string[]>(progress.unlockedBadges);
 
   // Shared piano states
   const [earDimAfter, setEarDimAfter] = useState<number | null>(5);
@@ -234,10 +245,24 @@ export function App() {
     [mode]
   );
 
+  // Notify when a new badge is unlocked
+  useEffect(() => {
+    const prevSet = new Set(prevBadgesRef.current);
+    const newlyUnlocked = progress.unlockedBadges.find((id) => !prevSet.has(id));
+    prevBadgesRef.current = progress.unlockedBadges;
+    if (!newlyUnlocked) return;
+    const badge = MUSIC_BADGES.find((b) => b.id === newlyUnlocked);
+    if (!badge) return;
+    soundEngine.playRestSuccess();
+    setBadgeToast(`${badge.emoji} 새 배지 획득: ${badge.title}!`);
+    const tid = window.setTimeout(() => setBadgeToast(null), 3600);
+    return () => window.clearTimeout(tid);
+  }, [progress.unlockedBadges]);
+
   // Desktop keyboard A..K for piano modes
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || settingsOpen) return;
+      if (e.repeat || settingsOpen || growthOpen) return;
       if (mode !== "ear" && mode !== "song" && mode !== "free") return;
       const idx = "asdfghjk".indexOf(e.key.toLowerCase());
       if (idx >= 0) {
@@ -247,12 +272,32 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleFlashKeys, handleWhitePress, mode, settingsOpen]);
+  }, [growthOpen, handleFlashKeys, handleWhitePress, mode, settingsOpen]);
 
   const showPiano = mode === "ear" || mode === "song" || mode === "free";
+  const today = getTodayKey();
+  const dailyQuests = getDailyQuests(today);
+  const dailyCounts = progress.daily.date === today ? progress.daily.counts : {};
+  const dailyClaimed = progress.daily.date === today ? progress.daily.claimed : {};
+  const hasClaimableQuest = dailyQuests.some(
+    (q) => (dailyCounts[q.id] ?? 0) >= q.target && !dailyClaimed[q.id]
+  );
+  const rankInfo = getRankInfo(progress.totalStars);
+
+  const openGrowth = (tab: GrowthTab) => {
+    soundEngine.ensureAudio();
+    setGrowthTab(tab);
+    setGrowthOpen(true);
+  };
 
   return (
     <div className="wrap">
+      {badgeToast && (
+        <div className="toast-banner" role="status" aria-live="polite">
+          {badgeToast}
+        </div>
+      )}
+
       {installPrompt && !installDismissed && (
         <div className="install-banner" role="region" aria-label="앱 설치 안내">
           <span>📱 홈 화면에 &apos;피아노 놀이방&apos; 앱을 설치하면 오프라인에서도 바로 실행돼요!</span>
@@ -324,6 +369,19 @@ export function App() {
 
           <button
             type="button"
+            className="icon-pill mascot-pill"
+            aria-label="음악 성장 수첩 열기"
+            onClick={() => openGrowth("missions")}
+          >
+            <span>
+              {rankInfo.current.emoji} {rankInfo.current.title}
+            </span>
+            <small>🔥 {progress.streak.current}일</small>
+            {hasClaimableQuest && <i className="claim-dot" aria-label="받을 보상 있음" />}
+          </button>
+
+          <button
+            type="button"
             className="icon-pill"
             aria-label="설정 및 내 기록 보기"
             onClick={() => setSettingsOpen(true)}
@@ -338,6 +396,65 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {!screenLocked && (
+        <div className="daily-strip" role="region" aria-label="오늘의 음악 미션">
+          <div className="daily-strip-head">
+            <strong>🎯 오늘의 미션</strong>
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => openGrowth("review")}
+              >
+                🧠 약점 복습
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => openGrowth("codex")}
+              >
+                📚 지식 도감
+              </button>
+            </div>
+          </div>
+          <div className="quest-chips">
+            {dailyQuests.map((q) => {
+              const cnt = dailyCounts[q.id] ?? 0;
+              const done = cnt >= q.target;
+              const claimed = Boolean(dailyClaimed[q.id]);
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  className={`quest-chip${done ? " done" : ""}${claimed ? " claimed" : ""}`}
+                  onClick={() => {
+                    soundEngine.ensureAudio();
+                    if (done && !claimed) {
+                      soundEngine.playFanfare();
+                      claimDailyQuest(q.id, q.reward);
+                      setStarPop(false);
+                      window.requestAnimationFrame(() => setStarPop(true));
+                    } else if (q.isReview) {
+                      openGrowth("review");
+                    } else if (!claimed) {
+                      setMode(q.mode);
+                    } else {
+                      openGrowth("missions");
+                    }
+                  }}
+                >
+                  <span>
+                    {claimed ? "✓ " : done ? "🎁 " : "• "}
+                    {q.title}
+                  </span>
+                  <b>{claimed ? "완료" : done ? `+${q.reward}★ 받기` : "도전"}</b>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <nav className={`modes${screenLocked ? " locked" : ""}`} aria-label="게임 고르기" aria-disabled={screenLocked}>
         {MODES.map((m) => (
@@ -371,8 +488,11 @@ export function App() {
         {mode === "mole" && (
           <MoleGame
             clearedMap={progress.moleCleared}
+            noteMastery={progress.mastery.notes}
             onAddStars={handleAddStars}
             onRecordClear={recordMoleClear}
+            onNoteResult={recordNoteMastery}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
             onBurst={spawnBurst}
           />
         )}
@@ -383,6 +503,8 @@ export function App() {
             onChangeFireMode={(shootFireMode) => updateSettings({ shootFireMode })}
             onAddStars={handleAddStars}
             onRecordResult={recordShootResult}
+            onSymbolResult={recordSymbolMastery}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
           />
         )}
 
@@ -392,6 +514,7 @@ export function App() {
             bestMap={progress.earBest}
             onAddStars={handleAddStars}
             onRecordBest={recordEarBest}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
             onFloatNote={spawnFloatNote}
             onBurst={spawnBurst}
             onLevelChange={(lv) => setEarDimAfter(lv)}
@@ -405,6 +528,7 @@ export function App() {
             songsCleared={progress.songsCleared}
             onAddStars={handleAddStars}
             onRecordClear={recordSongClear}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
             onHintKeyChange={setSongHintKey}
             onFlashKeys={handleFlashKeys}
             onShakeKey={handleShakeKey}
@@ -416,9 +540,12 @@ export function App() {
         {mode === "rhythm" && (
           <RhythmGame
             rhythmBest={progress.rhythmBest}
+            symbolMastery={progress.mastery.symbols}
             onAddStars={handleAddStars}
             onRecordStage={recordRhythmStage}
             onRecordBeatQuizBest={recordBeatQuizBest}
+            onSymbolResult={recordSymbolMastery}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
             onBurst={spawnBurst}
           />
         )}
@@ -451,6 +578,23 @@ export function App() {
           />
         )}
       </section>
+
+      <GrowthHubModal
+        open={growthOpen}
+        initialTab={growthTab}
+        progress={progress}
+        onClose={() => setGrowthOpen(false)}
+        onNavigateMode={(nextMode) => setMode(nextMode)}
+        onClaimQuest={(qid, reward) => {
+          claimDailyQuest(qid, reward);
+          setStarPop(false);
+          window.requestAnimationFrame(() => setStarPop(true));
+        }}
+        onNoteResult={recordNoteMastery}
+        onSymbolResult={recordSymbolMastery}
+        onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
+        onAddStars={handleAddStars}
+      />
 
       <SettingsModal
         open={settingsOpen}

@@ -10,6 +10,7 @@ interface EarGameProps {
   bestMap: Record<"5" | "7" | "8", number>;
   onAddStars: (n: number) => void;
   onRecordBest: (level: "5" | "7" | "8", score: number) => void;
+  onQuestEvent?: (questId: string) => void;
   onFloatNote: (el: HTMLElement | null, color: string) => void;
   onBurst: (el: HTMLElement | null) => void;
   onLevelChange: (level: number) => void;
@@ -25,7 +26,7 @@ const PRAISE = [
 ];
 
 export const EarGame = forwardRef<EarGameHandle, EarGameProps>(function EarGame(
-  { bestMap, onAddStars, onRecordBest, onFloatNote, onBurst, onLevelChange, onShakeKey },
+  { bestMap, onAddStars, onRecordBest, onQuestEvent, onFloatNote, onBurst, onLevelChange, onShakeKey },
   ref
 ) {
   const [level, setLevel] = useState<5 | 7 | 8>(5);
@@ -137,6 +138,7 @@ export const EarGame = forwardRef<EarGameHandle, EarGameProps>(function EarGame(
             setLocked(false);
             setBubbleText("★");
             onRecordBest(String(level) as "5" | "7" | "8", nextScore);
+            onQuestEvent?.("ear_finish");
             setMsg(
               `10개 중 ${nextScore}개를 맞혔어요! ` +
                 (nextScore >= 9
@@ -176,6 +178,7 @@ export const EarGame = forwardRef<EarGameHandle, EarGameProps>(function EarGame(
       onAddStars,
       onBurst,
       onFloatNote,
+      onQuestEvent,
       onRecordBest,
       onShakeKey,
       round,

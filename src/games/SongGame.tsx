@@ -12,6 +12,7 @@ interface SongGameProps {
   songsCleared: Record<string, number>;
   onAddStars: (n: number) => void;
   onRecordClear: (songId: string) => void;
+  onQuestEvent?: (questId: string) => void;
   onHintKeyChange: (key: number | null) => void;
   onFlashKeys: (keys: number[]) => void;
   onShakeKey: (key: number) => void;
@@ -32,6 +33,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
     songsCleared,
     onAddStars,
     onRecordClear,
+    onQuestEvent,
     onHintKeyChange,
     onFlashKeys,
     onShakeKey,
@@ -139,6 +141,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
           setFinished(true);
           onAddStars(3);
           onRecordClear(currentSong.id);
+          onQuestEvent?.("song_clear");
           soundEngine.playFanfare();
           onBurst(el);
           setMsg("★ 노래 완성! 별 3개를 받았어요 ★");
@@ -152,7 +155,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
         setMsg(`괜찮아요. 반짝이는 ${WHITE_NOTES[expected].name} 건반을 눌러보세요.`);
       }
     },
-    [currentSong.id, finished, notes, onAddStars, onBurst, onFloatNote, onRecordClear, onShakeKey, pos]
+    [currentSong.id, finished, notes, onAddStars, onBurst, onFloatNote, onQuestEvent, onRecordClear, onShakeKey, pos]
   );
 
   useImperativeHandle(ref, () => ({ handleKeyPress }), [handleKeyPress]);
