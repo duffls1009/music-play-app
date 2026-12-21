@@ -1,4 +1,5 @@
 import type {
+  Accidental,
   BlackKey,
   ChordDef,
   Clef,
@@ -11,6 +12,7 @@ import type {
 } from "../types/music";
 
 export const NOTE_NAMES = ["도", "레", "미", "파", "솔", "라", "시"] as const;
+export const NOTE_EN_NAMES = ["C", "D", "E", "F", "G", "A", "B"] as const;
 
 export const WHITE_NOTES: WhiteNote[] = [
   { index: 0, name: "도", en: "C", freq: 261.63, midi: 60, dia: 28, color: "#ff5d73" },
@@ -24,11 +26,11 @@ export const WHITE_NOTES: WhiteNote[] = [
 ];
 
 export const BLACK_KEYS: BlackKey[] = [
-  { after: 0, freq: 277.18, midi: 61, name: "도#" },
-  { after: 1, freq: 311.13, midi: 63, name: "레#" },
-  { after: 3, freq: 369.99, midi: 66, name: "파#" },
-  { after: 4, freq: 415.3, midi: 68, name: "솔#" },
-  { after: 5, freq: 466.16, midi: 70, name: "라#" }
+  { after: 0, freq: 277.18, midi: 61, name: "도♯" },
+  { after: 1, freq: 311.13, midi: 63, name: "레♯" },
+  { after: 3, freq: 369.99, midi: 66, name: "파♯" },
+  { after: 4, freq: 415.3, midi: 68, name: "솔♯" },
+  { after: 5, freq: 466.16, midi: 70, name: "라♯" }
 ];
 
 export const CHORDS: ChordDef[] = [
@@ -66,15 +68,19 @@ export const CHORDS: ChordDef[] = [
   }
 ];
 
-function mkNote(step: number, octave: number, clef: Clef): StaffNote {
+export function mkNote(step: number, octave: number, clef: Clef, accidental?: Accidental): StaffNote {
   const semis = [0, 2, 4, 5, 7, 9, 11][step];
+  const accDelta = accidental === "sharp" ? 1 : accidental === "flat" ? -1 : 0;
+  const accGlyph = accidental === "sharp" ? "♯" : accidental === "flat" ? "♭" : "";
   return {
-    name: NOTE_NAMES[step],
+    name: `${NOTE_NAMES[step]}${accGlyph}`,
+    en: `${NOTE_EN_NAMES[step]}${accGlyph}`,
     step,
     octave,
     clef,
     dia: step + octave * 7,
-    midi: 12 * (octave + 1) + semis
+    midi: 12 * (octave + 1) + semis + accDelta,
+    accidental
   };
 }
 
@@ -93,42 +99,125 @@ function noteRange(clef: Clef, fromStep: number, fromOct: number, count: number)
   return out;
 }
 
+const TREBLE_SHARP_EXTRAS: StaffNote[] = [
+  mkNote(3, 4, "treble", "sharp"), // F#4
+  mkNote(0, 5, "treble", "sharp"), // C#5
+  mkNote(4, 4, "treble", "sharp") // G#4
+];
+const TREBLE_FLAT_EXTRAS: StaffNote[] = [
+  mkNote(6, 4, "treble", "flat"), // Bb4
+  mkNote(2, 5, "treble", "flat"), // Eb5
+  mkNote(5, 4, "treble", "flat") // Ab4
+];
+const BASS_ACC_EXTRAS: StaffNote[] = [
+  mkNote(3, 3, "bass", "sharp"), // F#3
+  mkNote(6, 3, "bass", "flat"), // Bb3
+  mkNote(2, 3, "bass", "flat") // Eb3
+];
+
 export const MOLE_LEVELS: MoleLevel[] = [
-  { level: 1, badge: "높은음", desc: "도 · 레 · 미", pool: noteRange("treble", 0, 4, 3), moles: 3, showMs: 2800, goal: 8 },
-  { level: 2, badge: "높은음", desc: "도 ~ 파", pool: noteRange("treble", 0, 4, 4), moles: 3, showMs: 2600, goal: 8 },
-  { level: 3, badge: "높은음", desc: "도 ~ 솔", pool: noteRange("treble", 0, 4, 5), moles: 4, showMs: 2450, goal: 10 },
-  { level: 4, badge: "높은음", desc: "도 ~ 라", pool: noteRange("treble", 0, 4, 6), moles: 4, showMs: 2300, goal: 10 },
-  { level: 5, badge: "높은음", desc: "도 ~ 시", pool: noteRange("treble", 0, 4, 7), moles: 5, showMs: 2150, goal: 10 },
+  // Lv 1–5: 높은음 기초
+  { level: 1, badge: "높은음", tier: "treble", desc: "도 · 레 · 미", pool: noteRange("treble", 0, 4, 3), moles: 3, showMs: 2700, goal: 8 },
+  { level: 2, badge: "높은음", tier: "treble", desc: "도 ~ 파", pool: noteRange("treble", 0, 4, 4), moles: 3, showMs: 2550, goal: 8 },
+  { level: 3, badge: "높은음", tier: "treble", desc: "도 ~ 솔", pool: noteRange("treble", 0, 4, 5), moles: 4, showMs: 2400, goal: 10 },
+  { level: 4, badge: "높은음", tier: "treble", desc: "도 ~ 라", pool: noteRange("treble", 0, 4, 6), moles: 4, showMs: 2250, goal: 10 },
+  { level: 5, badge: "높은음", tier: "treble", desc: "도 ~ 시", pool: noteRange("treble", 0, 4, 7), moles: 5, showMs: 2050, goal: 10 },
+  // Lv 6–8: 높은음 확장 & 덧줄
+  { level: 6, badge: "높은음+", tier: "ledger", desc: "가온 도 ~ 높은 도", pool: noteRange("treble", 0, 4, 8), moles: 5, showMs: 1950, goal: 12 },
+  { level: 7, badge: "위덧줄", tier: "ledger", desc: "솔4 ~ 높은 라5 (위 덧줄)", pool: noteRange("treble", 4, 4, 9), moles: 6, showMs: 1850, goal: 12 },
+  { level: 8, badge: "덧줄+", tier: "ledger", desc: "아래 라3 ~ 높은 도6", pool: noteRange("treble", 5, 3, 17), moles: 6, showMs: 1750, goal: 12 },
+  // Lv 9–13: 낮은음 & 낮은음 덧줄
+  { level: 9, badge: "낮은음", tier: "bass", desc: "낮은음 도 · 레 · 미", pool: noteRange("bass", 0, 3, 3), moles: 4, showMs: 2250, goal: 10 },
+  { level: 10, badge: "낮은음", tier: "bass", desc: "낮은음 도 ~ 솔", pool: noteRange("bass", 0, 3, 5), moles: 5, showMs: 2100, goal: 10 },
+  { level: 11, badge: "낮은음", tier: "bass", desc: "낮은음 도 ~ 시", pool: noteRange("bass", 0, 3, 7), moles: 6, showMs: 1950, goal: 12 },
+  { level: 12, badge: "낮은음+", tier: "bass", desc: "낮은음 도 ~ 가온 도", pool: noteRange("bass", 0, 3, 8), moles: 6, showMs: 1800, goal: 12 },
+  { level: 13, badge: "낮은덧줄", tier: "bass", desc: "낮은 미2 ~ 가온 미4", pool: noteRange("bass", 2, 2, 15), moles: 7, showMs: 1700, goal: 14 },
+  // Lv 14–16: 임시표(♯/♭)
   {
-    level: 6,
-    badge: "높은음+",
-    desc: "높은음 도 ~ 높은 미",
-    pool: noteRange("treble", 0, 4, 10),
-    moles: 5,
-    showMs: 2050,
+    level: 14,
+    badge: "올림표♯",
+    tier: "accidental",
+    desc: "높은음 + 파♯·도♯·솔♯",
+    pool: [...noteRange("treble", 0, 4, 8), ...TREBLE_SHARP_EXTRAS],
+    moles: 6,
+    showMs: 1950,
     goal: 12
   },
-  { level: 7, badge: "낮은음", desc: "낮은음자리표 도 · 레 · 미", pool: noteRange("bass", 0, 3, 3), moles: 4, showMs: 2450, goal: 10 },
-  { level: 8, badge: "낮은음", desc: "낮은음자리표 도 ~ 솔", pool: noteRange("bass", 0, 3, 5), moles: 5, showMs: 2250, goal: 10 },
-  { level: 9, badge: "낮은음", desc: "낮은음자리표 도 ~ 시", pool: noteRange("bass", 0, 3, 7), moles: 6, showMs: 2050, goal: 12 },
-  { level: 10, badge: "낮은음", desc: "낮은음자리표 도 ~ 높은 도", pool: noteRange("bass", 0, 3, 8), moles: 6, showMs: 1900, goal: 12 },
   {
-    level: 11,
-    badge: "낮은음+",
-    desc: "낮은음 낮은 솔 ~ 가온 도",
-    pool: noteRange("bass", 4, 2, 11),
-    moles: 7,
-    showMs: 1750,
-    goal: 14
+    level: 15,
+    badge: "내림표♭",
+    tier: "accidental",
+    desc: "높은음 + 시♭·미♭·라♭",
+    pool: [...noteRange("treble", 0, 4, 8), ...TREBLE_FLAT_EXTRAS],
+    moles: 6,
+    showMs: 1950,
+    goal: 12
   },
   {
-    level: 12,
-    badge: "마스터",
-    desc: "높은음 + 낮은음 종합!",
-    pool: [...noteRange("treble", 0, 4, 8), ...noteRange("bass", 0, 3, 8)],
+    level: 16,
+    badge: "♯·♭종합",
+    tier: "accidental",
+    desc: "높은음+낮은음+임시표",
+    pool: [
+      ...noteRange("treble", 0, 4, 8),
+      ...TREBLE_SHARP_EXTRAS,
+      ...TREBLE_FLAT_EXTRAS,
+      ...noteRange("bass", 0, 3, 6),
+      ...BASS_ACC_EXTRAS
+    ],
     moles: 7,
     showMs: 1800,
+    goal: 14
+  },
+  // Lv 17–18: 영문 음이름 (C·D·E·F·G·A·B)
+  {
+    level: 17,
+    badge: "영문높은",
+    tier: "english",
+    labelMode: "en",
+    desc: "높은음 영문 (C ~ B)",
+    pool: noteRange("treble", 0, 4, 10),
+    moles: 6,
+    showMs: 1850,
+    goal: 12
+  },
+  {
+    level: 18,
+    badge: "영문낮은",
+    tier: "english",
+    labelMode: "en",
+    desc: "낮은음 영문 (C ~ B)",
+    pool: noteRange("bass", 0, 3, 10),
+    moles: 6,
+    showMs: 1750,
+    goal: 12
+  },
+  // Lv 19–20: 초고속 마스터
+  {
+    level: 19,
+    badge: "초고속",
+    tier: "master",
+    desc: "⚡ 높은음+낮은음 덧줄 번개",
+    pool: [...noteRange("treble", 5, 3, 15), ...noteRange("bass", 2, 2, 13)],
+    moles: 8,
+    showMs: 1380,
     goal: 15
+  },
+  {
+    level: 20,
+    badge: "👑마스터",
+    tier: "master",
+    desc: "👑 전 범위+덧줄+♯/♭ 초고속!",
+    pool: [
+      ...noteRange("treble", 5, 3, 15),
+      ...TREBLE_SHARP_EXTRAS,
+      ...TREBLE_FLAT_EXTRAS,
+      ...noteRange("bass", 2, 2, 13),
+      ...BASS_ACC_EXTRAS
+    ],
+    moles: 8,
+    showMs: 1320,
+    goal: 16
   }
 ];
 
@@ -271,7 +360,7 @@ export const NOTE_SYMBOLS: NoteSymbolMeta[] = [
     beats: 0.25,
     color: "#fb7185",
     freq: 440.0,
-    tip: "빗금이 두 개! 아주 짧게 ¼박만 쉬어요"
+    tip: "왼쪽에 동그라미 꼬리가 2개! 아주 짧게 ¼박만 쉬어요"
   }
 ];
 

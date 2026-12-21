@@ -1,4 +1,4 @@
-import type { Clef, NoteSymbolId, StaffNote } from "../types/music";
+import type { Accidental, Clef, NoteSymbolId, StaffNote } from "../types/music";
 
 interface StaffCardProps {
   note: StaffNote;
@@ -6,6 +6,47 @@ interface StaffCardProps {
   highlightColor?: string;
   revealName?: string | null;
   askText?: string;
+}
+
+export function AccidentalSvg({
+  type,
+  x,
+  y,
+  color = "#1f2744",
+  scale = 1
+}: {
+  type: Accidental;
+  x: number;
+  y: number;
+  color?: string;
+  scale?: number;
+}) {
+  if (type === "sharp") {
+    return (
+      <g
+        transform={`translate(${x}, ${y}) scale(${scale})`}
+        stroke={color}
+        strokeLinecap="round"
+      >
+        <line x1="-5" y1="-15" x2="-5" y2="15" strokeWidth="2.8" />
+        <line x1="5" y1="-17" x2="5" y2="13" strokeWidth="2.8" />
+        <line x1="-10" y1="-4" x2="10" y2="-8.5" strokeWidth="4.4" />
+        <line x1="-10" y1="7.5" x2="10" y2="3" strokeWidth="4.4" />
+      </g>
+    );
+  }
+  return (
+    <g
+      transform={`translate(${x}, ${y}) scale(${scale})`}
+      stroke={color}
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="-5" y1="-24" x2="-5" y2="6" strokeWidth="3.2" />
+      <path d="M-5 -3 C4 -9, 11 -4, 5 3 C1 6, -2 6.5, -5 6" strokeWidth="3.2" />
+    </g>
+  );
 }
 
 export function TrebleClefSvg() {
@@ -85,7 +126,7 @@ export function StaffCard({
     <div className={`staff-card${compact ? " compact" : ""}`}>
       {askText && <p className="ask">{askText}</p>}
       <svg
-        viewBox="0 16 320 176"
+        viewBox="0 0 320 196"
         role="img"
         aria-label={`${note.clef === "treble" ? "높은음자리표" : "낮은음자리표"} 악보 음표`}
       >
@@ -143,6 +184,16 @@ export function StaffCard({
           />
         )}
 
+        {note.accidental && (
+          <AccidentalSvg
+            type={note.accidental}
+            x={noteX - 30}
+            y={y}
+            color={noteFill}
+            scale={1.08}
+          />
+        )}
+
         <ellipse
           cx={noteX}
           cy={y}
@@ -153,14 +204,21 @@ export function StaffCard({
         />
 
         {revealName && (
-          <g transform={`translate(${noteX + 38}, ${Math.max(44, Math.min(144, y))})`}>
-            <rect x="-18" y="-15" width="36" height="30" rx="15" fill={noteFill} />
+          <g transform={`translate(${noteX + 42}, ${Math.max(38, Math.min(154, y))})`}>
+            <rect
+              x={revealName.length > 1 ? -26 : -18}
+              y="-15"
+              width={revealName.length > 1 ? 52 : 36}
+              height="30"
+              rx="15"
+              fill={noteFill}
+            />
             <text
               x="0"
               y="5.5"
               textAnchor="middle"
               fill="#ffffff"
-              fontSize="16"
+              fontSize="15"
               fontWeight="700"
               fontFamily="'Jua', 'Noto Sans KR', sans-serif"
             >
@@ -168,6 +226,213 @@ export function StaffCard({
             </text>
           </g>
         )}
+      </svg>
+    </div>
+  );
+}
+
+// Standard treble key-signature diatonic indices (F5, C5, G5, D5 for sharps; B4, E5, A4, D5 for flats)
+const TREBLE_SHARP_DIAS = [38, 35, 39, 36];
+const TREBLE_FLAT_DIAS = [34, 37, 33, 36];
+const BASS_SHARP_DIAS = [24, 21, 25, 22];
+const BASS_FLAT_DIAS = [20, 23, 19, 22];
+
+interface MultiNoteStaffCardProps {
+  notes: StaffNote[];
+  mode?: "melodic" | "harmonic";
+  clef?: Clef;
+  keySig?: { type: "sharp" | "flat"; count: number };
+  askText?: string;
+  highlightColor?: string;
+}
+
+export function MultiNoteStaffCard({
+  notes,
+  mode = "melodic",
+  clef = "treble",
+  keySig,
+  askText,
+  highlightColor = "#1f2744"
+}: MultiNoteStaffCardProps) {
+  const spacing = 18;
+  const topY = 54;
+  const bottomY = topY + spacing * 4; // 126
+  const bottomDia = clef === "treble" ? 30 : 18;
+  const topDia = bottomDia + 8;
+
+  const keyDias =
+    keySig && keySig.count > 0
+      ? (clef === "treble"
+          ? keySig.type === "sharp"
+            ? TREBLE_SHARP_DIAS
+            : TREBLE_FLAT_DIAS
+          : keySig.type === "sharp"
+            ? BASS_SHARP_DIAS
+            : BASS_FLAT_DIAS
+        ).slice(0, keySig.count)
+      : [];
+
+  const baseNoteX = keyDias.length > 0 ? 156 + keyDias.length * 14 : 185;
+  const sortedNotes = [...notes].sort((a, b) => a.dia - b.dia);
+
+  const renderLedgers = (dia: number, nx: number) => {
+    const lines: number[] = [];
+    if (dia < bottomDia) {
+      for (let d = bottomDia - 2; d >= dia; d -= 2) {
+        lines.push(bottomY - ((d - bottomDia) * spacing) / 2);
+      }
+    }
+    if (dia > topDia) {
+      for (let d = topDia + 2; d <= dia; d += 2) {
+        lines.push(bottomY - ((d - bottomDia) * spacing) / 2);
+      }
+    }
+    return lines.map((ly, i) => (
+      <line
+        key={`${nx}-${ly}-${i}`}
+        x1={nx - 24}
+        x2={nx + 24}
+        y1={ly}
+        y2={ly}
+        stroke="#33415c"
+        strokeWidth="2.3"
+      />
+    ));
+  };
+
+  return (
+    <div className="staff-card multi">
+      {askText && <p className="ask">{askText}</p>}
+      <svg
+        viewBox="0 0 320 196"
+        role="img"
+        aria-label={`${clef === "treble" ? "높은음자리표" : "낮은음자리표"} 악보`}
+      >
+        {[0, 1, 2, 3, 4].map((i) => {
+          const ly = topY + i * spacing;
+          return (
+            <line
+              key={i}
+              x1="44"
+              x2="294"
+              y1={ly}
+              y2={ly}
+              stroke="#33415c"
+              strokeWidth="2.3"
+              opacity="0.85"
+            />
+          );
+        })}
+
+        <g transform="translate(-8, 0)" color="#1f2744">
+          {clef === "treble" ? <TrebleClefSvg /> : <BassClefSvg />}
+        </g>
+
+        {keySig &&
+          keyDias.map((d, idx) => {
+            const ky = bottomY - ((d - bottomDia) * spacing) / 2;
+            const kx = 128 + idx * 17;
+            return (
+              <AccidentalSvg
+                key={idx}
+                type={keySig.type}
+                x={kx}
+                y={ky}
+                color="#1f2744"
+                scale={0.95}
+              />
+            );
+          })}
+
+        {mode === "melodic"
+          ? notes.map((n, idx) => {
+              const span = notes.length === 1 ? 0 : 72;
+              const nx =
+                notes.length === 1 ? baseNoteX + 18 : baseNoteX - span / 2 + idx * span + 18;
+              const ny = bottomY - ((n.dia - bottomDia) * spacing) / 2;
+              const stemDown = n.dia >= bottomDia + 4;
+              return (
+                <g key={`${n.dia}-${idx}`}>
+                  {renderLedgers(n.dia, nx)}
+                  {n.accidental && (
+                    <AccidentalSvg
+                      type={n.accidental}
+                      x={nx - 27}
+                      y={ny}
+                      color={highlightColor}
+                      scale={0.96}
+                    />
+                  )}
+                  <line
+                    x1={stemDown ? nx - 12 : nx + 12}
+                    x2={stemDown ? nx - 12 : nx + 12}
+                    y1={ny}
+                    y2={stemDown ? ny + 52 : ny - 52}
+                    stroke={highlightColor}
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                  />
+                  <ellipse
+                    cx={nx}
+                    cy={ny}
+                    rx="14"
+                    ry="9.8"
+                    fill={highlightColor}
+                    transform={`rotate(-16 ${nx} ${ny})`}
+                  />
+                </g>
+              );
+            })
+          : sortedNotes.length > 0 && (
+              <g>
+                {sortedNotes.map((n, idx) => {
+                  const prev = sortedNotes[idx - 1];
+                  const isSecondFromPrev = prev && n.dia - prev.dia === 1;
+                  const nx = baseNoteX + 18 + (isSecondFromPrev ? 24 : 0);
+                  const ny = bottomY - ((n.dia - bottomDia) * spacing) / 2;
+                  return (
+                    <g key={`${n.dia}-${idx}`}>
+                      {renderLedgers(n.dia, nx)}
+                      {n.accidental && (
+                        <AccidentalSvg
+                          type={n.accidental}
+                          x={baseNoteX - 10 - (idx % 2) * 16}
+                          y={ny}
+                          color={highlightColor}
+                          scale={0.96}
+                        />
+                      )}
+                      <ellipse
+                        cx={nx}
+                        cy={ny}
+                        rx="14"
+                        ry="9.8"
+                        fill={highlightColor}
+                        transform={`rotate(-16 ${nx} ${ny})`}
+                      />
+                    </g>
+                  );
+                })}
+                {(() => {
+                  const lowY = bottomY - ((sortedNotes[0].dia - bottomDia) * spacing) / 2;
+                  const highY =
+                    bottomY -
+                    ((sortedNotes[sortedNotes.length - 1].dia - bottomDia) * spacing) / 2;
+                  const stemX = baseNoteX + 18 + 12;
+                  return (
+                    <line
+                      x1={stemX}
+                      x2={stemX}
+                      y1={lowY}
+                      y2={Math.min(highY - 46, lowY - 58)}
+                      stroke={highlightColor}
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                    />
+                  );
+                })()}
+              </g>
+            )}
       </svg>
     </div>
   );
@@ -256,9 +521,10 @@ export function SymbolSvg({ id, className }: { id: NoteSymbolId; className?: str
   if (id === "sixteenthRest") {
     return (
       <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-        <circle cx="24" cy="20" r="5.2" fill="currentColor" />
+        <circle cx="24" cy="18" r="4.8" fill="currentColor" />
+        <circle cx="20" cy="31" r="4.8" fill="currentColor" />
         <path
-          d="M25 22 C31 25, 36 21, 40 15 L29 50"
+          d="M25 20 C31 23, 36 19, 40 13 L28 53"
           fill="none"
           stroke="currentColor"
           strokeWidth="4.4"
@@ -266,11 +532,12 @@ export function SymbolSvg({ id, className }: { id: NoteSymbolId; className?: str
           strokeLinejoin="round"
         />
         <path
-          d="M31 33 C37 36, 41 34, 44 29"
+          d="M21 33 C27 36, 32 32, 36 26"
           fill="none"
           stroke="currentColor"
-          strokeWidth="3.6"
+          strokeWidth="4.2"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );
@@ -281,14 +548,14 @@ export function SymbolSvg({ id, className }: { id: NoteSymbolId; className?: str
       <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
         <ellipse
           cx="24"
-          cy="47"
+          cy="50"
           rx="14.5"
           ry="10"
-          transform="rotate(-18 24 47)"
+          transform="rotate(-18 24 50)"
           fill="currentColor"
         />
-        <line x1="36.5" y1="45" x2="36.5" y2="9" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
-        <circle cx="46" cy="47" r="4.4" fill="currentColor" />
+        <line x1="36.5" y1="48" x2="36.5" y2="6" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+        <circle cx="46" cy="50" r="4.4" fill="currentColor" />
       </svg>
     );
   }
@@ -356,29 +623,29 @@ export function SymbolSvg({ id, className }: { id: NoteSymbolId; className?: str
         <>
           <ellipse
             cx={id === "dottedHalf" ? 23 : 26}
-            cy="47"
+            cy="50"
             rx="14.5"
             ry="10"
-            transform={`rotate(-18 ${id === "dottedHalf" ? 23 : 26} 47)`}
+            transform={`rotate(-18 ${id === "dottedHalf" ? 23 : 26} 50)`}
             fill={hollow ? "none" : "currentColor"}
             stroke="currentColor"
             strokeWidth={hollow ? "4.5" : "0"}
           />
           <line
             x1={id === "dottedHalf" ? 36 : 39}
-            y1="45"
+            y1="48"
             x2={id === "dottedHalf" ? 36 : 39}
-            y2="9"
+            y2="6"
             stroke="currentColor"
             strokeWidth="4.2"
             strokeLinecap="round"
           />
-          {id === "dottedHalf" && <circle cx="47" cy="48" r="4.2" fill="currentColor" />}
+          {id === "dottedHalf" && <circle cx="47" cy="51" r="4.2" fill="currentColor" />}
           {(id === "eighth" || id === "sixteenth") && (
-            <path d="M39 9 C52 12 55 23 43 33 C50 23 47 16 39 18 Z" fill="currentColor" />
+            <path d="M39 6 C53 9 56 18 46 25 C51 17 48 13 39 14 Z" fill="currentColor" />
           )}
           {id === "sixteenth" && (
-            <path d="M39 22 C52 25 55 36 43 46 C50 36 47 29 39 31 Z" fill="currentColor" />
+            <path d="M39 19 C53 22 56 31 46 38 C51 30 48 26 39 27 Z" fill="currentColor" />
           )}
         </>
       )}
@@ -398,7 +665,7 @@ export function drawSymbolCanvas(
   ctx.save();
   if (glow) {
     ctx.shadowColor = color;
-    ctx.shadowBlur = 13;
+    ctx.shadowBlur = 8;
   }
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
@@ -451,19 +718,22 @@ export function drawSymbolCanvas(
 
   if (id === "sixteenthRest") {
     ctx.beginPath();
-    ctx.arc(x - 7 * s, y - 13 * s, 4.4 * s, 0, Math.PI * 2);
+    ctx.arc(x - 6 * s, y - 13 * s, 4.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x - 10 * s, y - 1 * s, 4.2 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 3.8 * s;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(x - 6 * s, y - 11 * s);
-    ctx.quadraticCurveTo(x + 2 * s, y - 9 * s, x + 7 * s, y - 17 * s);
-    ctx.lineTo(x - 2 * s, y + 17 * s);
+    ctx.moveTo(x - 5 * s, y - 11 * s);
+    ctx.quadraticCurveTo(x + 2 * s, y - 8 * s, x + 8 * s, y - 17 * s);
+    ctx.lineTo(x - 3 * s, y + 19 * s);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x + 1 * s, y - 3 * s);
-    ctx.quadraticCurveTo(x + 7 * s, y + 0.5 * s, x + 10 * s, y - 6 * s);
+    ctx.moveTo(x - 9 * s, y + 1 * s);
+    ctx.quadraticCurveTo(x - 2 * s, y + 4 * s, x + 4 * s, y - 4 * s);
     ctx.stroke();
     ctx.restore();
     return;
@@ -520,7 +790,7 @@ export function drawSymbolCanvas(
   const headX = id === "dottedHalf" ? x - 4 * s : x;
   if (id !== "whole") {
     const stemX = headX + 11.5 * s;
-    const stemTop = y - 38 * s;
+    const stemTop = y - 42 * s;
     ctx.lineWidth = 3.5 * s;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -529,13 +799,27 @@ export function drawSymbolCanvas(
     ctx.stroke();
 
     if (id === "eighth" || id === "sixteenth") {
-      const offsets = id === "sixteenth" ? [0, 12.5] : [0];
+      const offsets = id === "sixteenth" ? [0, 11.5] : [0];
       for (const off of offsets) {
         const fy = stemTop + off * s;
         ctx.beginPath();
         ctx.moveTo(stemX, fy);
-        ctx.bezierCurveTo(stemX + 14 * s, fy + 3 * s, stemX + 16 * s, fy + 14 * s, stemX + 4 * s, fy + 24 * s);
-        ctx.bezierCurveTo(stemX + 10 * s, fy + 14 * s, stemX + 7 * s, fy + 8 * s, stemX, fy + 10 * s);
+        ctx.bezierCurveTo(
+          stemX + 14 * s,
+          fy + 2.5 * s,
+          stemX + 16 * s,
+          fy + 10.5 * s,
+          stemX + 6 * s,
+          fy + 16.5 * s
+        );
+        ctx.bezierCurveTo(
+          stemX + 10.5 * s,
+          fy + 10 * s,
+          stemX + 7.5 * s,
+          fy + 6.5 * s,
+          stemX,
+          fy + 7.5 * s
+        );
         ctx.closePath();
         ctx.fill();
       }

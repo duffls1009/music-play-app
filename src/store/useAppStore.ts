@@ -4,6 +4,7 @@ import { emptyStageStat } from "../data/earTraining";
 import type {
   AppProgress,
   AppSettings,
+  ChallengeKind,
   EarSkill,
   EarStageStat,
   EarTrack,
@@ -74,6 +75,7 @@ export function createInitialProgress(): AppProgress {
       symbols: {}
     },
     unlockedBadges: [],
+    challengeBest: { interval: 0, chord: 0, keysig: 0, symbols: 0 },
     settings: { ...DEFAULT_SETTINGS }
   };
 }
@@ -181,6 +183,12 @@ export function sanitizeProgress(input?: Partial<AppProgress> | null): AppProgre
         symbols: parsed.mastery?.symbols ?? {}
       },
       unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+      challengeBest: {
+        interval: parsed.challengeBest?.interval ?? 0,
+        chord: parsed.challengeBest?.chord ?? 0,
+        keysig: parsed.challengeBest?.keysig ?? 0,
+        symbols: parsed.challengeBest?.symbols ?? 0
+      },
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {})
@@ -521,6 +529,20 @@ export function useAppStore() {
     });
   }, []);
 
+  const recordChallengeBest = useCallback((kind: ChallengeKind, score: number) => {
+    setProgress((prev) => {
+      const cb = prev.challengeBest ?? { interval: 0, chord: 0, keysig: 0, symbols: 0 };
+      return withBadges({
+        ...prev,
+        streak: bumpStreak(prev.streak),
+        challengeBest: {
+          ...cb,
+          [kind]: Math.max(cb[kind] ?? 0, score)
+        }
+      });
+    });
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setProgress((prev) => ({
       ...prev,
@@ -560,6 +582,7 @@ export function useAppStore() {
     recordSymbolMastery,
     recordQuestProgress,
     claimDailyQuest,
+    recordChallengeBest,
     updateSettings,
     resetProgress,
     importProgress

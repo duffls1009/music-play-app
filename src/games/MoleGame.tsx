@@ -39,6 +39,10 @@ const CATCH_PRAISES = [
   "정확해요! 다음 음도 가볼까요?"
 ];
 
+function getNoteLabel(note: StaffNote, lv: { labelMode?: "ko" | "en" }): string {
+  return lv.labelMode === "en" ? (note.en ?? note.name) : note.name;
+}
+
 export function MoleGame({
   clearedMap,
   noteMastery,
@@ -117,7 +121,7 @@ export function MoleGame({
     const masteryMap = noteMasteryRef.current ?? {};
     const candidates =
       lv.pool.length > 1
-        ? lv.pool.filter((n) => n.name !== lastNameRef.current)
+        ? lv.pool.filter((n) => getNoteLabel(n, lv) !== lastNameRef.current)
         : lv.pool;
 
     // Weighted spaced repetition: weak notes appear 2.6x more often
@@ -140,7 +144,7 @@ export function MoleGame({
       }
     }
 
-    lastNameRef.current = note.name;
+    lastNameRef.current = getNoteLabel(note, lv);
     targetRef.current = note;
     setTarget(note);
     setRevealName(null);
@@ -166,12 +170,14 @@ export function MoleGame({
       lockedRef.current = false;
       const note = pickTarget(lvNum);
 
+      const targetLabel = getNoteLabel(note, lv);
       const distinctNames: string[] = [];
       for (const item of lv.pool) {
-        if (!distinctNames.includes(item.name)) distinctNames.push(item.name);
+        const lbl = getNoteLabel(item, lv);
+        if (!distinctNames.includes(lbl)) distinctNames.push(lbl);
       }
-      const labels = [note.name];
-      const others = distinctNames.filter((n) => n !== note.name);
+      const labels = [targetLabel];
+      const others = distinctNames.filter((n) => n !== targetLabel);
       while (labels.length < Math.min(lv.moles, distinctNames.length) && others.length > 0) {
         const pickIdx = Math.floor(Math.random() * others.length);
         labels.push(others.splice(pickIdx, 1)[0]);
@@ -195,24 +201,28 @@ export function MoleGame({
         }, 65 * idx);
       });
 
-      setMsg("악보를 보고 같은 계이름 두더지를 잡아요!");
+      setMsg(
+        lv.labelMode === "en"
+          ? "악보를 보고 같은 영문 음이름(C~B) 두더지를 잡아요!"
+          : "악보를 보고 같은 계이름 두더지를 잡아요!"
+      );
 
       const practice = practiceRef.current;
       const showMs = practice ? Math.max(lv.showMs * 2.2, lv.showMs + 2600) : lv.showMs;
 
       schedule(() => {
         if (!runningRef.current || lockedRef.current) return;
-        setRevealName(note.name);
+        setRevealName(targetLabel);
         setHoles(EMPTY_HOLES);
         if (practice) {
           // 연습 모드: 시간 초과를 '틀림'으로 기록하지 않고 콤보도 그대로 둔다
-          setMsg(`방금 음은 '${note.name}'였어요. 천천히 다시 찾아볼까요?`);
+          setMsg(`방금 음은 '${targetLabel}'였어요. 천천히 다시 찾아볼까요?`);
           schedule(() => spawnMoles(lvNum), 900);
         } else {
           onNoteResult?.(makeStaffNoteKey(note), false);
           comboRef.current = 0;
           setCombo(0);
-          setMsg(`두더지가 숨었어요! 방금 음은 '${note.name}'였어요.`);
+          setMsg(`두더지가 숨었어요! 방금 음은 '${targetLabel}'였어요.`);
           schedule(() => spawnMoles(lvNum), 760);
         }
       }, showMs);
@@ -267,12 +277,13 @@ export function MoleGame({
 
     const currentTarget = targetRef.current;
     const lv = MOLE_LEVELS[levelRef.current - 1];
+    const targetLabel = getNoteLabel(currentTarget, lv);
 
-    if (hole.name === currentTarget.name) {
+    if (hole.name === targetLabel) {
       lockedRef.current = true;
       clearAllTimers();
       setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, bonked: true } : h)));
-      setRevealName(currentTarget.name);
+      setRevealName(targetLabel);
 
       const nextCombo = comboRef.current + 1;
       const nextCaught = caughtRef.current + 1;
@@ -301,7 +312,7 @@ export function MoleGame({
           setMsg(`레벨 ${lv.level} 성공! 별 3개를 받았어요 ★`);
         } else {
           setShowNextBtn(false);
-          setMsg("레벨 12까지 모두 성공! 계이름 박사예요 ★★★");
+          setMsg("레벨 20 그랜드 마스터 정복! 👑★★★");
         }
         schedule(() => setHoles(EMPTY_HOLES), 900);
       } else {
@@ -315,7 +326,7 @@ export function MoleGame({
       // 연습 모드: 점수·콤보·오답 기록 없이 다시 볼 기회를 준다
       soundEngine.playWrong();
       setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, wrong: true } : h)));
-      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${currentTarget.name}'를 천천히 찾아봐요.`);
+      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${targetLabel}'를 천천히 찾아봐요.`);
       schedule(() => {
         setHoles((prev) =>
           prev.map((h, i) =>
@@ -332,7 +343,7 @@ export function MoleGame({
       soundEngine.playWrong();
       onNoteResult?.(makeStaffNoteKey(currentTarget), false);
       setHoles((prev) => prev.map((h, i) => (i === idx ? { ...h, wrong: true } : h)));
-      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${currentTarget.name}' 자리를 봐요!`);
+      setMsg(`앗, 그건 '${hole.name}'예요. 악보의 '${targetLabel}' 자리를 봐요!`);
       schedule(() => {
         setHoles((prev) =>
           prev.map((h, i) => (i === idx ? { name: "", up: false, bonked: false, wrong: false } : h))
@@ -350,7 +361,7 @@ export function MoleGame({
         <div>
           <h2>두더지 계이름 잡기</h2>
           <p className="lead" style={{ margin: 0 }}>
-            악보 음의 계이름을 들고 있는 두더지를 톡 잡아보세요! (높은음·낮은음 12단계)
+            높은음·낮은음·덧줄·♯/♭ 임시표·영문 음이름(C~B)까지 도전하는 <b>20단계</b>!
           </p>
         </div>
         <div className="row">
@@ -395,7 +406,7 @@ export function MoleGame({
             <button
               key={item.level}
               type="button"
-              className={`level-btn${levelNum === item.level ? " active" : ""}${cleared ? " cleared" : ""}`}
+              className={`level-btn${item.tier ? ` tier-${item.tier}` : ""}${levelNum === item.level ? " active" : ""}${cleared ? " cleared" : ""}`}
               aria-label={`레벨 ${item.level} ${item.desc}`}
               onClick={() => selectLevel(item.level)}
             >
@@ -426,7 +437,11 @@ export function MoleGame({
 
         <StaffCard
           note={target}
-          askText="이 음의 계이름을 잡아라!"
+          askText={
+            lv.labelMode === "en"
+              ? "이 음의 영문 음이름(C~B)을 잡아라!"
+              : "이 음의 계이름을 잡아라!"
+          }
           revealName={revealName}
         />
 
@@ -450,7 +465,7 @@ export function MoleGame({
               }}
             >
               <span className="mole">
-                <span className="sign">{hole.name}</span>
+                <span className={`sign${hole.name.length > 1 ? " wide" : ""}`}>{hole.name}</span>
                 <span className="mole-head">
                   <span className="mole-face">
                     <span className="eye l" />

@@ -12,6 +12,7 @@ import { MoleGame } from "./games/MoleGame";
 import { NoteShooterGame } from "./games/NoteShooterGame";
 import { RhythmGame } from "./games/RhythmGame";
 import { SongGame, type SongGameHandle } from "./games/SongGame";
+import { ChallengeGame } from "./games/ChallengeGame";
 import { useAppStore } from "./store/useAppStore";
 import type { EarTrack, GameMode } from "./types/music";
 
@@ -26,7 +27,8 @@ const MODES: Array<{ id: GameMode; ico: string; name: string; desc: string }> = 
   { id: "ear", ico: "♫", name: "소리 맞히기", desc: "귀로 듣고 건반 찾기" },
   { id: "song", ico: "♪", name: "동요 따라 치기", desc: "9곡 박자 맞춰 연주" },
   { id: "rhythm", ico: "★", name: "리듬 & 박자", desc: "음표·쉼표 박자 트레이닝" },
-  { id: "free", ico: "♬", name: "자유 연주", desc: "음색·메트로놈·녹음" }
+  { id: "free", ico: "♬", name: "자유 연주", desc: "음색·메트로놈·녹음" },
+  { id: "challenge", ico: "⚡", name: "음악 챌린지", desc: "음정·화음·조표·기호" }
 ];
 
 const PIANO_HINTS: Record<"song" | "free", string> = {
@@ -56,7 +58,10 @@ const GAME_ALIASES: Record<string, GameMode> = {
   리듬: "rhythm",
   free: "free",
   자유: "free",
-  자유연주: "free"
+  자유연주: "free",
+  challenge: "challenge",
+  챌린지: "challenge",
+  심화: "challenge"
 };
 
 interface LaunchParams {
@@ -105,6 +110,7 @@ export function App() {
     recordSymbolMastery,
     recordQuestProgress,
     claimDailyQuest,
+    recordChallengeBest,
     updateSettings,
     resetProgress,
     importProgress
@@ -176,7 +182,7 @@ export function App() {
 
   // Ensure BGM stays silent in pitch-learning / free piano modes
   useEffect(() => {
-    if (mode === "ear" || mode === "song" || mode === "free") {
+    if (mode === "ear" || mode === "song" || mode === "free" || mode === "challenge") {
       bgmPlayer.stop();
     }
   }, [mode]);
@@ -649,6 +655,18 @@ export function App() {
             }
             onFlashKeys={handleFlashKeys}
             onFloatNote={spawnFloatNote}
+          />
+        )}
+
+        {mode === "challenge" && (
+          <ChallengeGame
+            bestMap={
+              progress.challengeBest ?? { interval: 0, chord: 0, keysig: 0, symbols: 0 }
+            }
+            onAddStars={handleAddStars}
+            onRecordBest={recordChallengeBest}
+            onQuestEvent={(qid) => recordQuestProgress(qid, 1)}
+            onBurst={spawnBurst}
           />
         )}
 

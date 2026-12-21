@@ -71,23 +71,32 @@ const SYMBOL_QUIZ_POOL: NoteSymbolId[] = [
 ];
 
 const ADD_QUIZ_TEMPLATES: Array<{
-  a: NoteSymbolId;
-  b: NoteSymbolId;
+  symbols: NoteSymbolId[];
   ansLabel: string;
   choices: string[];
 }> = [
-  { a: "quarter", b: "quarter", ansLabel: "2박", choices: ["1박", "2박", "3박", "4박"] },
-  { a: "quarter", b: "half", ansLabel: "3박", choices: ["2박", "3박", "4박", "5박"] },
-  { a: "half", b: "half", ansLabel: "4박", choices: ["2박", "3박", "4박", "6박"] },
-  { a: "dottedHalf", b: "quarter", ansLabel: "4박", choices: ["2박", "3박", "4박", "5박"] },
-  { a: "eighth", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "2박", "3박"] },
-  { a: "sixteenth", b: "sixteenth", ansLabel: "½박", choices: ["¼박", "½박", "1박", "2박"] },
-  { a: "half", b: "quarterRest", ansLabel: "3박", choices: ["1박", "2박", "3박", "4박"] },
-  { a: "quarter", b: "halfRest", ansLabel: "3박", choices: ["2박", "3박", "4박", "1박"] },
-  { a: "eighthRest", b: "eighth", ansLabel: "1박", choices: ["½박", "1박", "1.5박", "2박"] },
-  { a: "dottedQuarter", b: "eighth", ansLabel: "2박", choices: ["1박", "1½박", "2박", "3박"] },
-  { a: "dottedHalf", b: "dottedQuarter", ansLabel: "4½박", choices: ["3박", "4박", "4½박", "5박"] },
-  { a: "dottedQuarter", b: "quarter", ansLabel: "2½박", choices: ["1½박", "2박", "2½박", "3박"] }
+  { symbols: ["quarter", "quarter"], ansLabel: "2박", choices: ["1박", "2박", "3박", "4박"] },
+  { symbols: ["quarter", "half"], ansLabel: "3박", choices: ["2박", "3박", "4박", "5박"] },
+  { symbols: ["half", "half"], ansLabel: "4박", choices: ["2박", "3박", "4박", "6박"] },
+  { symbols: ["dottedHalf", "quarter"], ansLabel: "4박", choices: ["2박", "3박", "4박", "5박"] },
+  { symbols: ["eighth", "eighth"], ansLabel: "1박", choices: ["½박", "1박", "2박", "3박"] },
+  { symbols: ["sixteenth", "sixteenth"], ansLabel: "½박", choices: ["¼박", "½박", "1박", "2박"] },
+  {
+    symbols: ["sixteenth", "sixteenth", "sixteenth", "sixteenth"],
+    ansLabel: "1박",
+    choices: ["½박", "1박", "2박", "4박"]
+  },
+  {
+    symbols: ["sixteenth", "sixteenth", "eighth"],
+    ansLabel: "1박",
+    choices: ["½박", "1박", "1½박", "2박"]
+  },
+  { symbols: ["half", "quarterRest"], ansLabel: "3박", choices: ["1박", "2박", "3박", "4박"] },
+  { symbols: ["quarter", "halfRest"], ansLabel: "3박", choices: ["1박", "2박", "3박", "4박"] },
+  { symbols: ["eighthRest", "eighth"], ansLabel: "1박", choices: ["½박", "1박", "1½박", "2박"] },
+  { symbols: ["dottedQuarter", "eighth"], ansLabel: "2박", choices: ["1박", "1½박", "2박", "3박"] },
+  { symbols: ["dottedHalf", "dottedQuarter"], ansLabel: "4½박", choices: ["3박", "4박", "4½박", "5박"] },
+  { symbols: ["dottedQuarter", "quarter"], ansLabel: "2½박", choices: ["1½박", "2박", "2½박", "3박"] }
 ];
 
 function formatBeats(b: number): string {
@@ -100,11 +109,15 @@ function formatBeats(b: number): string {
   return `${b}박`;
 }
 
-function pickWeightedSymbol(symbolMastery?: Record<string, MasteryEntry>): NoteSymbolId {
+function pickWeightedSymbol(
+  symbolMastery?: Record<string, MasteryEntry>,
+  excludeId?: NoteSymbolId | null
+): NoteSymbolId {
+  const pool = excludeId ? SYMBOL_QUIZ_POOL.filter((id) => id !== excludeId) : SYMBOL_QUIZ_POOL;
   if (!symbolMastery) {
-    return SYMBOL_QUIZ_POOL[Math.floor(Math.random() * SYMBOL_QUIZ_POOL.length)];
+    return pool[Math.floor(Math.random() * pool.length)];
   }
-  const weights = SYMBOL_QUIZ_POOL.map((id) => {
+  const weights = pool.map((id) => {
     const m = symbolMastery[id];
     if (!m || m.correct + m.wrong === 0) return 1.5;
     const acc = m.correct / (m.correct + m.wrong);
@@ -114,18 +127,23 @@ function pickWeightedSymbol(symbolMastery?: Record<string, MasteryEntry>): NoteS
   });
   const total = weights.reduce((a, b) => a + b, 0);
   let roll = Math.random() * total;
-  for (let i = 0; i < SYMBOL_QUIZ_POOL.length; i++) {
+  for (let i = 0; i < pool.length; i++) {
     roll -= weights[i];
-    if (roll <= 0) return SYMBOL_QUIZ_POOL[i];
+    if (roll <= 0) return pool[i];
   }
-  return SYMBOL_QUIZ_POOL[0];
+  return pool[0];
 }
 
 function buildBeatQuestions(symbolMastery?: Record<string, MasteryEntry>): BeatQuestion[] {
   const qs: BeatQuestion[] = [];
+  const shuffledAdd = [...ADD_QUIZ_TEMPLATES].sort(() => Math.random() - 0.5);
+  let addCursor = 0;
+  let lastIdentifySym: NoteSymbolId | null = null;
+
   for (let i = 0; i < 10; i++) {
     if (i % 2 === 0) {
-      const sym = pickWeightedSymbol(symbolMastery);
+      const sym = pickWeightedSymbol(symbolMastery, lastIdentifySym);
+      lastIdentifySym = sym;
       const meta = getSymbolMeta(sym);
       const askBeat = i % 4 === 0;
       if (askBeat) {
@@ -161,16 +179,21 @@ function buildBeatQuestions(symbolMastery?: Record<string, MasteryEntry>): BeatQ
         });
       }
     } else {
-      const tpl = ADD_QUIZ_TEMPLATES[Math.floor(Math.random() * ADD_QUIZ_TEMPLATES.length)];
-      const ma = getSymbolMeta(tpl.a);
-      const mb = getSymbolMeta(tpl.b);
+      const tpl = shuffledAdd[addCursor % shuffledAdd.length];
+      addCursor++;
+      const expr = tpl.symbols
+        .map((id) => {
+          const m = getSymbolMeta(id);
+          return `${m.name}(${formatBeats(m.beats)})`;
+        })
+        .join(" + ");
       qs.push({
         kind: "add",
-        prompt: "두 박자를 모두 더하면 몇 박일까요?",
-        symbols: [tpl.a, tpl.b],
+        prompt: "모두 더하면 몇 박일까요?",
+        symbols: [...tpl.symbols],
         answerLabel: tpl.ansLabel,
         choices: [...tpl.choices],
-        explain: `${ma.name}(${formatBeats(ma.beats)}) + ${mb.name}(${formatBeats(mb.beats)}) = ${tpl.ansLabel}!`
+        explain: `${expr} = ${tpl.ansLabel}!`
       });
     }
   }
@@ -250,6 +273,14 @@ export function RhythmGame({
   const activeHoldStopRef = useRef<(() => void) | null>(null);
   const activeHoldIdRef = useRef<number | null>(null);
   const lastTapVisualUntilRef = useRef<number>(0);
+  const quizTimerRef = useRef<number | null>(null);
+
+  const clearQuizTimer = useCallback(() => {
+    if (quizTimerRef.current !== null) {
+      window.clearTimeout(quizTimerRef.current);
+      quizTimerRef.current = null;
+    }
+  }, []);
 
   const showSyllablesRef = useRef(showSyllables);
   showSyllablesRef.current = showSyllables;
@@ -468,41 +499,45 @@ export function RhythmGame({
     const audioNow = soundEngine.getCurrentTime();
     const nowBeat = (audioNow - eng.beat0AudioTime) / beatSec;
 
-    // 1. Check if tapping during an active rest zone
-    const activeRest = eng.events.find(
-      (ev) =>
-        ev.kind === "rest" &&
-        ev.outcome === "pending" &&
-        nowBeat >= ev.startBeat - 0.1 &&
-        nowBeat <= ev.startBeat + ev.beats - 0.14
-    );
-    if (activeRest) {
-      activeRest.outcome = "restFail";
-      onSymbolResultRef.current?.(activeRest.symbol, false);
-      eng.judgedCount++;
-      eng.combo = 0;
-      setCombo(0);
-      setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
-      soundEngine.playRestFail();
-      showJudge("앗! 쉼표예요, 쉬어요!", "#fb7185");
-      return;
-    }
-
-    // 2. Find closest pending tap/hold note within forgiving timing window (±0.22s)
-    const maxWindowBeats = 0.22 / beatSec;
+    // 1. First find the earliest pending tap/hold note within the timing window
+    //    (prevents fast 16th-note / triplet taps from skipping ahead and stealing the next note)
     let candidate: RuntimeEvent | null = null;
     let bestAbsSec = 999;
     for (const ev of eng.events) {
       if (ev.kind === "rest" || ev.outcome !== "pending") continue;
-      const diffBeats = Math.abs(nowBeat - ev.startBeat);
-      const diffSec = diffBeats * beatSec;
-      if (diffBeats <= maxWindowBeats && diffSec < bestAbsSec) {
-        bestAbsSec = diffSec;
-        candidate = ev;
+      const diffSec = (nowBeat - ev.startBeat) * beatSec;
+      const inWindow =
+        ev.symbol === "sixteenth"
+          ? diffSec >= -0.15 && diffSec <= 0.22
+          : Math.abs(diffSec) <= 0.22;
+      if (inWindow) {
+        if (!candidate || ev.startBeat < candidate.startBeat) {
+          candidate = ev;
+          bestAbsSec = Math.abs(diffSec);
+        }
       }
     }
 
+    // 2. Only check active rest zone if no pending note matched
     if (!candidate) {
+      const activeRest = eng.events.find((ev) => {
+        if (ev.kind !== "rest" || ev.outcome !== "pending") return false;
+        const padStart = ev.beats <= 0.25 ? 0.06 : ev.beats <= 0.5 ? 0.12 : 0.15;
+        const padEnd = ev.beats <= 0.25 ? 0.06 : ev.beats <= 0.5 ? 0.14 : 0.18;
+        return nowBeat >= ev.startBeat + padStart && nowBeat <= ev.startBeat + ev.beats - padEnd;
+      });
+      if (activeRest) {
+        activeRest.outcome = "restFail";
+        onSymbolResultRef.current?.(activeRest.symbol, false);
+        eng.judgedCount++;
+        eng.combo = 0;
+        setCombo(0);
+        setAccuracy(Math.round((eng.hitCount / eng.judgedCount) * 100));
+        soundEngine.playRestFail();
+        showJudge("앗! 쉼표예요, 쉬어요!", "#fb7185");
+        return;
+      }
+
       soundEngine.playTone(392, 0, 0.16, 0.14, "marimba");
       showJudge("조금만 기다려요", "#c9d2ff");
       return;
@@ -660,9 +695,10 @@ export function RhythmGame({
     document.addEventListener("visibilitychange", onVis);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+      clearQuizTimer();
       stopHighway(false);
     };
-  }, [stopHighway]);
+  }, [clearQuizTimer, stopHighway]);
 
   // BGM handling for quiz sub-tab
   useEffect(() => {
@@ -694,7 +730,7 @@ export function RhythmGame({
         const h = eng.h;
         const hitX = Math.min(115, w * 0.22);
         const laneY = h * 0.56;
-        const pxPerBeat = Math.max(104, Math.min(146, w * 0.21));
+        const pxPerBeat = Math.max(128, Math.min(168, w * 0.24));
         const beatSec = 60 / eng.bpm;
 
         let nowBeat = 0;
@@ -862,37 +898,62 @@ export function RhythmGame({
         ctx.stroke();
         ctx.restore();
 
-        // Draw beam bars for 8th pairs, 16th groups & triplets before note circles
+        // Draw proper beamed stems & bars for 8th pairs, 16th groups & triplets (no duplicate flags or triplet glyphs!)
+        const beamTags = ["eighthPair", "sixteenthQuad", "sixteenthPair", "triplet"];
         for (let i = 0; i < eng.events.length; i++) {
           const ev = eng.events[i];
-          const beamTags = ["eighthPair", "sixteenthQuad", "sixteenthPair", "triplet"];
           if (ev.groupPos === 0 && ev.groupTag && beamTags.includes(ev.groupTag)) {
+            const isSixteenthGroup =
+              ev.groupTag === "sixteenthQuad" || ev.groupTag === "sixteenthPair";
             const count =
-              ev.groupTag === "eighthPair"
-                ? 2
-                : ev.groupTag === "sixteenthQuad"
-                  ? 4
-                  : ev.groupTag === "triplet"
-                    ? 3
-                    : 2;
+              ev.groupTag === "sixteenthQuad"
+                ? 4
+                : ev.groupTag === "triplet"
+                  ? 3
+                  : 2;
             const last = eng.events[i + count - 1];
             if (!last) continue;
-            const x1 = hitX + (ev.startBeat - nowBeat) * pxPerBeat;
-            const x2 = hitX + (last.startBeat - nowBeat) * pxPerBeat;
-            if (x2 < -60 || x1 > w + 60) continue;
+            const firstX = hitX + (ev.startBeat - nowBeat) * pxPerBeat;
+            const lastX = hitX + (last.startBeat - nowBeat) * pxPerBeat;
+            if (lastX < -60 || firstX > w + 60) continue;
+
+            const stemOff = isSixteenthGroup ? 6 : 8;
+            const beamTopY = isSixteenthGroup ? laneY - 37 : laneY - 36;
             const meta = getSymbolMeta(ev.symbol);
+
             ctx.save();
             ctx.strokeStyle = meta.color;
-            ctx.lineWidth = 5;
             ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(x1, laneY - 36);
-            ctx.lineTo(x2, laneY - 36);
-            ctx.stroke();
-            if (ev.groupTag === "sixteenthQuad") {
+
+            // Individual stems from noteheads up to the beam bar
+            ctx.lineWidth = 2.8;
+            for (let k = 0; k < count; k++) {
+              const member = eng.events[i + k];
+              if (!member) continue;
+              const mx = hitX + (member.startBeat - nowBeat) * pxPerBeat;
+              ctx.globalAlpha =
+                member.outcome === "perfect" || member.outcome === "good"
+                  ? 0.28
+                  : member.outcome === "miss"
+                    ? 0.45
+                    : 1;
               ctx.beginPath();
-              ctx.moveTo(x1, laneY - 29);
-              ctx.lineTo(x2, laneY - 29);
+              ctx.moveTo(mx + stemOff, laneY - 2);
+              ctx.lineTo(mx + stemOff, beamTopY);
+              ctx.stroke();
+            }
+
+            // Connecting beam bar(s)
+            ctx.globalAlpha = 0.92;
+            ctx.lineWidth = isSixteenthGroup ? 4.2 : 5;
+            ctx.beginPath();
+            ctx.moveTo(firstX + stemOff, beamTopY);
+            ctx.lineTo(lastX + stemOff, beamTopY);
+            ctx.stroke();
+            if (isSixteenthGroup) {
+              ctx.beginPath();
+              ctx.moveTo(firstX + stemOff, laneY - 30);
+              ctx.lineTo(lastX + stemOff, laneY - 30);
               ctx.stroke();
             }
             if (ev.groupTag === "triplet") {
@@ -900,7 +961,7 @@ export function RhythmGame({
               ctx.font = '700 13px "Jua", "Noto Sans KR", sans-serif';
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText("3", (x1 + x2) / 2, laneY - 48);
+              ctx.fillText("3", (firstX + lastX) / 2 + stemOff, laneY - 48);
             }
             ctx.restore();
           }
@@ -1001,29 +1062,49 @@ export function RhythmGame({
             }
           } else {
             // Tap note (quarter, eighth, sixteenth, triplet)
+            const isBeamed = Boolean(ev.groupTag && beamTags.includes(ev.groupTag));
             const radius =
-              ev.symbol === "sixteenth" ? 21 : ev.symbol === "eighth" || ev.symbol === "triplet" ? 23 : 26;
+              ev.symbol === "sixteenth" ? 15 : ev.symbol === "eighth" || ev.symbol === "triplet" ? 20 : 25;
             ctx.fillStyle = "#11183c";
             ctx.beginPath();
             ctx.arc(startX, laneY, radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = meta.color;
-            ctx.lineWidth = 3.5;
+            ctx.lineWidth = ev.symbol === "sixteenth" ? 3 : 3.5;
             ctx.stroke();
 
-            drawSymbolCanvas(
-              ctx,
-              startX - 2,
-              laneY + 7,
-              ev.symbol,
-              ev.symbol === "sixteenth" || ev.symbol === "triplet" ? 0.44 : 0.5,
-              meta.color,
-              false
-            );
+            if (isBeamed) {
+              // Beamed 8th/16th/triplet notes draw a clean notehead ellipse inside the circle (connected to upper beams)
+              ctx.fillStyle = meta.color;
+              ctx.beginPath();
+              ctx.ellipse(
+                startX,
+                laneY + 1,
+                ev.symbol === "sixteenth" ? 7 : 8.5,
+                ev.symbol === "sixteenth" ? 5 : 6,
+                -0.3,
+                0,
+                Math.PI * 2
+              );
+              ctx.fill();
+            } else {
+              drawSymbolCanvas(
+                ctx,
+                startX - 2,
+                laneY + 7,
+                ev.symbol,
+                ev.symbol === "eighth" ? 0.46 : 0.5,
+                meta.color,
+                false
+              );
+            }
 
             if (showSyllablesRef.current) {
               ctx.fillStyle = "#ffffff";
-              ctx.font = '700 13.5px "Jua", "Noto Sans KR", sans-serif';
+              ctx.font =
+                ev.symbol === "sixteenth"
+                  ? '700 12px "Jua", "Noto Sans KR", sans-serif'
+                  : '700 13.5px "Jua", "Noto Sans KR", sans-serif';
               ctx.textAlign = "center";
               ctx.fillText(ev.syllable, startX, laneY + 46);
             }
@@ -1084,6 +1165,7 @@ export function RhythmGame({
 
   // Beat Quiz handlers
   const restartQuiz = () => {
+    clearQuizTimer();
     soundEngine.ensureAudio();
     bgmPlayer.play("rhythm", 104);
     setQuestions(buildBeatQuestions(symbolMastery));
@@ -1096,6 +1178,7 @@ export function RhythmGame({
 
   const handleQuizChoice = (choice: string) => {
     if (qAnswered !== null || qDone) return;
+    clearQuizTimer();
     soundEngine.ensureAudio();
     bgmPlayer.play("rhythm", 104);
     const q = questions[qIdx];
@@ -1117,7 +1200,8 @@ export function RhythmGame({
       setQMsg(`아쉬워요! 정답은 '${q.answerLabel}'이에요. (${q.explain})`);
     }
 
-    window.setTimeout(() => {
+    quizTimerRef.current = window.setTimeout(() => {
+      quizTimerRef.current = null;
       if (qIdx + 1 >= questions.length) {
         setQDone(true);
         onRecordBeatQuizBest(nextScore);
@@ -1153,7 +1237,10 @@ export function RhythmGame({
           <button
             type="button"
             className={subTab === "playalong" ? "active" : ""}
-            onClick={() => setSubTab("playalong")}
+            onClick={() => {
+              clearQuizTimer();
+              setSubTab("playalong");
+            }}
           >
             🥁 리듬 따라 치기
           </button>

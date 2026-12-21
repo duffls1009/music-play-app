@@ -1,6 +1,10 @@
-export type GameMode = "mole" | "shoot" | "ear" | "song" | "rhythm" | "free";
+export type GameMode = "mole" | "shoot" | "ear" | "song" | "rhythm" | "free" | "challenge";
 
 export type Clef = "treble" | "bass";
+
+export type Accidental = "sharp" | "flat";
+
+export type ChallengeKind = "interval" | "chord" | "keysig" | "symbols";
 
 export type InstrumentTimbre = "piano" | "marimba" | "organ";
 
@@ -47,11 +51,13 @@ export interface BlackKey {
 
 export interface StaffNote {
   name: string;
+  en?: string;
   step: number;
   octave: number;
   clef: Clef;
   dia: number;
   midi: number;
+  accidental?: Accidental;
 }
 
 export interface MoleLevel {
@@ -62,6 +68,8 @@ export interface MoleLevel {
   moles: number;
   showMs: number;
   goal: number;
+  tier?: "treble" | "ledger" | "bass" | "accidental" | "english" | "master";
+  labelMode?: "ko" | "en";
 }
 
 export interface NoteSymbolMeta {
@@ -193,5 +201,6 @@ export interface AppProgress {
     symbols: Record<string, MasteryEntry>;
   };
   unlockedBadges: string[];
+  challengeBest: Record<ChallengeKind, number>;
   settings: AppSettings;
 }

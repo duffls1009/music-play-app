@@ -85,6 +85,7 @@ export const DAILY_QUEST_POOL: DailyQuestDef[] = [
   { id: "song_clear", title: "동요 1곡 끝까지 연주하기", target: 1, reward: 3, mode: "song" },
   { id: "rhythm_clear", title: "리듬 따라 치기 1단계 완주", target: 1, reward: 3, mode: "rhythm" },
   { id: "quiz_finish", title: "박자·쉼표 퀴즈 10문제 풀기", target: 1, reward: 3, mode: "rhythm" },
+  { id: "challenge_finish", title: "음악 챌린지 10문제 완주", target: 1, reward: 3, mode: "challenge" },
   {
     id: "review_done",
     title: "약점 집중 복습 5문제 완료",
@@ -127,8 +128,11 @@ export interface BadgeDef {
 export const MUSIC_BADGES: BadgeDef[] = [
   { id: "first_star", emoji: "⭐", title: "첫 번째 반짝별", desc: "음악 놀이에서 첫 별을 모았어요" },
   { id: "treble_master", emoji: "🎼", title: "높은음자리 탐험가", desc: "두더지 높은음 1~6단계를 모두 성공!" },
-  { id: "bass_explorer", emoji: "🐢", title: "낮은음자리 첫걸음", desc: "낮은음자리표(7단계 이상) 첫 클리어" },
-  { id: "mole_all", emoji: "🐹", title: "계이름 대박사", desc: "두더지 잡기 12단계를 모두 정복!" },
+  { id: "bass_explorer", emoji: "🐢", title: "낮은음자리 첫걸음", desc: "낮은음자리표(9단계 이상) 첫 클리어" },
+  { id: "mole_all", emoji: "🐹", title: "계이름 대박사", desc: "두더지 초·중급 12단계를 모두 정복!" },
+  { id: "accidental_pro", emoji: "♯", title: "임시표 탐정", desc: "두더지 올림·내림표(14~16단계) 성공" },
+  { id: "mole_20", emoji: "👑", title: "20단계 그랜드 마스터", desc: "두더지 20단계 초고속 정복!" },
+  { id: "challenge_pro", emoji: "⚡", title: "음악 이론 고수", desc: "음악 챌린지 8점 이상 달성" },
   { id: "rest_guardian", emoji: "🤫", title: "쉼표 수호자", desc: "음표 슈팅 4단계 쉼표 우주전 성공" },
   { id: "shoot_all", emoji: "🚀", title: "우주 정복자", desc: "음표·쉼표 슈팅 10단계를 모두 성공!" },
   { id: "ear_sharp", emoji: "👂", title: "황금 귀 요정", desc: "단음 청음 한 판에서 8점 이상 달성" },
@@ -150,9 +154,16 @@ export function evaluateBadges(progress: AppProgress): string[] {
 
   const mole = progress.moleCleared;
   if ([1, 2, 3, 4, 5, 6].every((lv) => Boolean(mole[lv]))) earned.add("treble_master");
-  if ([7, 8, 9, 10, 11, 12].some((lv) => Boolean(mole[lv]))) earned.add("bass_explorer");
+  if ([9, 10, 11, 12, 13].some((lv) => Boolean(mole[lv]))) earned.add("bass_explorer");
   if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].every((lv) => Boolean(mole[lv]))) {
     earned.add("mole_all");
+  }
+  if ([14, 15, 16].some((lv) => Boolean(mole[lv]))) earned.add("accidental_pro");
+  if (mole[20]) earned.add("mole_20");
+
+  const cb = progress.challengeBest;
+  if (cb && Math.max(cb.interval, cb.chord, cb.keysig, cb.symbols) >= 8) {
+    earned.add("challenge_pro");
   }
 
   if (progress.shootCleared[4]) earned.add("rest_guardian");
@@ -225,13 +236,13 @@ export const STAFF_KNOWLEDGE_ITEMS: StaffKnowledgeItem[] = [
   mkKnowledgeNote("treble", "솔", 4, 4, "솔", "높은음자리표가 뱅글 감싸고 시작하는 둘째 줄!"),
   mkKnowledgeNote("treble", "라", 5, 4, "라", "둘째 칸 한가운데에 있어요."),
   mkKnowledgeNote("treble", "시", 6, 4, "시", "오선의 딱 가운데 셋째 줄에 있어요!"),
-  mkKnowledgeNote("treble", "도", 0, 5, "높은 도", "위에서 두 번째(셋째 칸)에 반짝반짝 있어요."),
+  mkKnowledgeNote("treble", "도", 0, 5, "높은 도", "위에서 두 번째 칸(셋째 칸)에 반짝반짝 있어요."),
   // Bass C3..C4
   mkKnowledgeNote("bass", "도", 0, 3, "낮은 도", "낮은음자리표 아래에서 둘째 칸에 자리 잡아요."),
   mkKnowledgeNote("bass", "레", 1, 3, "낮은 레", "가운데 셋째 줄이 지나가는 자리예요."),
   mkKnowledgeNote("bass", "미", 2, 3, "낮은 미", "셋째 칸에 쏙 들어가 있어요."),
   mkKnowledgeNote("bass", "파", 3, 3, "낮은 파", "낮은음자리표 두 점 사이 넷째 줄이 바로 파!"),
-  mkKnowledgeNote("bass", "솔", 4, 3, "낮은 솔", "맨 위 다섯째 줄 위(넷째 칸)에 있어요."),
+  mkKnowledgeNote("bass", "솔", 4, 3, "낮은 솔", "넷째 줄과 다섯째 줄 사이(넷째 칸)에 있어요."),
   mkKnowledgeNote("bass", "라", 5, 3, "낮은 라", "맨 위 다섯째 줄이 꿰뚫고 지나가요."),
   mkKnowledgeNote("bass", "시", 6, 3, "낮은 시", "다섯째 줄 바로 위에 올라앉아 있어요."),
   mkKnowledgeNote("bass", "도", 0, 4, "가온 도", "낮은음자리표 위 덧줄 1개! 높은음 가온 도랑 같은 음이에요.")

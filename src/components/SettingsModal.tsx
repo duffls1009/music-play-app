@@ -159,6 +159,18 @@ export function SettingsModal({
               <span>박자 퀴즈 최고</span>
               <strong>{progress.rhythmBest.beatQuizBest} / 10</strong>
             </div>
+            <div className="stat-tile">
+              <span>음악 챌린지 최고</span>
+              <strong>
+                {Math.max(
+                  progress.challengeBest?.interval ?? 0,
+                  progress.challengeBest?.chord ?? 0,
+                  progress.challengeBest?.keysig ?? 0,
+                  progress.challengeBest?.symbols ?? 0
+                )}{" "}
+                / 10
+              </strong>
+            </div>
           </div>
         </div>
 

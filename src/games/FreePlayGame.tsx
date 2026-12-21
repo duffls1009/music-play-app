@@ -1,8 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { soundEngine } from "../audio/soundEngine";
 import { createSimpleStaffNote, StaffCard } from "../components/MusicNotation";
-import { CHORDS, WHITE_NOTES } from "../data/musicTheory";
-import type { InstrumentTimbre } from "../types/music";
+import { CHORDS, mkNote, WHITE_NOTES } from "../data/musicTheory";
+import type { InstrumentTimbre, StaffNote } from "../types/music";
 
 export interface FreePlayHandle {
   handleWhitePress: (index: number, el: HTMLButtonElement | null) => void;
@@ -27,11 +27,18 @@ interface RecordedEvent {
   atMs: number;
 }
 
+function midiToSharpStaffNote(midi: number): StaffNote {
+  const map: Record<number, number> = { 61: 0, 63: 1, 66: 3, 68: 4, 70: 5 };
+  const step = map[midi] ?? 0;
+  return mkNote(step, 4, "treble", "sharp");
+}
+
 export const FreePlayGame = forwardRef<FreePlayHandle, FreePlayGameProps>(function FreePlayGame(
   { timbre, showKeyLabels, onChangeTimbre, onToggleKeyLabels, onFlashKeys, onFloatNote },
   ref
 ) {
-  const [lastWhite, setLastWhite] = useState<number>(0);
+  const [lastNote, setLastNote] = useState<StaffNote>(() => createSimpleStaffNote(0, "treble"));
+  const [lastColor, setLastColor] = useState<string>(WHITE_NOTES[0].color);
   const [lastLabel, setLastLabel] = useState("도");
   const [msg, setMsg] = useState("위 화음 버튼도 눌러보세요. 소리가 잘 어울리죠?");
 
@@ -92,7 +99,8 @@ export const FreePlayGame = forwardRef<FreePlayHandle, FreePlayGameProps>(functi
     (i: number, el: HTMLButtonElement | null) => {
       soundEngine.playWhiteNote(i);
       onFloatNote(el, WHITE_NOTES[i].color);
-      setLastWhite(i);
+      setLastNote(createSimpleStaffNote(i, "treble"));
+      setLastColor(WHITE_NOTES[i].color);
       setLastLabel(WHITE_NOTES[i].name);
       setMsg(`${WHITE_NOTES[i].name}${i === 7 ? " (높은 도)" : ""} 소리예요 ♪`);
       recordEvent({
@@ -110,6 +118,8 @@ export const FreePlayGame = forwardRef<FreePlayHandle, FreePlayGameProps>(functi
     (midi: number, freq: number, name: string, el: HTMLButtonElement | null) => {
       soundEngine.playTone(freq, 0, 1.35, 0.46);
       onFloatNote(el, "#8338ec");
+      setLastNote(midiToSharpStaffNote(midi));
+      setLastColor("#8338ec");
       setLastLabel(name);
       setMsg(`${name} 검은 건반 소리예요 ♯`);
       recordEvent({
@@ -160,10 +170,13 @@ export const FreePlayGame = forwardRef<FreePlayHandle, FreePlayGameProps>(functi
         if (ev.type === "white" && typeof ev.whiteIndex === "number") {
           soundEngine.playWhiteNote(ev.whiteIndex);
           onFlashKeys([ev.whiteIndex]);
-          setLastWhite(ev.whiteIndex);
+          setLastNote(createSimpleStaffNote(ev.whiteIndex, "treble"));
+          setLastColor(WHITE_NOTES[ev.whiteIndex].color);
           setLastLabel(ev.label);
         } else {
           soundEngine.playTone(ev.freq, 0, 1.3, 0.46);
+          setLastNote(midiToSharpStaffNote(ev.midi));
+          setLastColor("#8338ec");
           setLastLabel(ev.label);
         }
       }, ev.atMs);
@@ -219,9 +232,9 @@ export const FreePlayGame = forwardRef<FreePlayHandle, FreePlayGameProps>(functi
 
       <div className="free-grid">
         <StaffCard
-          note={createSimpleStaffNote(lastWhite, "treble")}
+          note={lastNote}
           compact
-          highlightColor={WHITE_NOTES[lastWhite].color}
+          highlightColor={lastColor}
           revealName={lastLabel}
         />
 

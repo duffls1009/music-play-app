@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { soundEngine } from "../audio/soundEngine";
 import { StaffCard, SymbolSvg } from "./MusicNotation";
 import { computeEarAbility } from "../data/earTraining";
@@ -150,8 +150,23 @@ export function GrowthHubModal({
   // Codex selected knowledge card
   const [selectedStaff, setSelectedStaff] = useState<StaffKnowledgeItem | null>(STAFF_KNOWLEDGE_ITEMS[0]);
   const [selectedSym, setSelectedSym] = useState<NoteSymbolMeta | null>(null);
+  const reviewTimerRef = useRef<number | null>(null);
+
+  const clearReviewTimer = () => {
+    if (reviewTimerRef.current !== null) {
+      window.clearTimeout(reviewTimerRef.current);
+      reviewTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
+    return () => {
+      clearReviewTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    clearReviewTimer();
     if (open) {
       setTab(initialTab);
       if (initialTab === "review") {
@@ -175,6 +190,7 @@ export function GrowthHubModal({
   const earAbility = computeEarAbility(progress.earSkill);
 
   const startNewReview = () => {
+    clearReviewTimer();
     soundEngine.ensureAudio();
     setReviewQs(buildSmartReviewQuestions(progress));
     setRevIdx(0);
@@ -185,6 +201,7 @@ export function GrowthHubModal({
 
   const handleReviewPick = (choice: string) => {
     if (revPicked !== null || revDone) return;
+    clearReviewTimer();
     soundEngine.ensureAudio();
     const q = reviewQs[revIdx];
     const ok = choice === q.answer;
@@ -203,7 +220,8 @@ export function GrowthHubModal({
     const nextCorrect = revCorrect + (ok ? 1 : 0);
     if (ok) setRevCorrect(nextCorrect);
 
-    window.setTimeout(() => {
+    reviewTimerRef.current = window.setTimeout(() => {
+      reviewTimerRef.current = null;
       if (revIdx + 1 >= reviewQs.length) {
         setRevDone(true);
         onAddStars(2);
@@ -255,6 +273,7 @@ export function GrowthHubModal({
               aria-selected={tab === item.id}
               className={`hub-tab${tab === item.id ? " active" : ""}`}
               onClick={() => {
+                clearReviewTimer();
                 if (item.id === "review") startNewReview();
                 setTab(item.id);
               }}
