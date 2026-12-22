@@ -82,7 +82,7 @@ export const DAILY_QUEST_POOL: DailyQuestDef[] = [
   { id: "mole_clear", title: "두더지 계이름 1레벨 성공", target: 1, reward: 3, mode: "mole" },
   { id: "shoot_clear", title: "음표·쉼표 슈팅 1단계 깨기", target: 1, reward: 3, mode: "shoot" },
   { id: "ear_finish", title: "소리 맞히기 10문제 완주", target: 1, reward: 3, mode: "ear" },
-  { id: "song_clear", title: "동요 1곡 끝까지 연주하기", target: 1, reward: 3, mode: "song" },
+  { id: "song_clear", title: "노래 1곡 끝까지 연주하기", target: 1, reward: 3, mode: "song" },
   { id: "rhythm_clear", title: "리듬 따라 치기 1단계 완주", target: 1, reward: 3, mode: "rhythm" },
   { id: "quiz_finish", title: "박자·쉼표 퀴즈 10문제 풀기", target: 1, reward: 3, mode: "rhythm" },
   { id: "challenge_finish", title: "음악 챌린지 10문제 완주", target: 1, reward: 3, mode: "challenge" },
@@ -135,12 +135,15 @@ export const MUSIC_BADGES: BadgeDef[] = [
   { id: "challenge_pro", emoji: "⚡", title: "음악 이론 고수", desc: "음악 챌린지 8점 이상 달성" },
   { id: "rest_guardian", emoji: "🤫", title: "쉼표 수호자", desc: "음표 슈팅 4단계 쉼표 우주전 성공" },
   { id: "shoot_all", emoji: "🚀", title: "우주 정복자", desc: "음표·쉼표 슈팅 10단계를 모두 성공!" },
+  { id: "shoot_20", emoji: "💥", title: "슈팅 갓모드 정복", desc: "음표·쉼표 슈팅 20단계(테트리스 갓모드) 성공!" },
   { id: "ear_sharp", emoji: "👂", title: "황금 귀 요정", desc: "단음 청음 한 판에서 8점 이상 달성" },
   { id: "ear_chord", emoji: "🎶", title: "화음 탐정", desc: "4성부 화음(7화음) 한 판에서 8점 이상!" },
-  { id: "song_3", emoji: "🎹", title: "꼬마 피아니스트", desc: "동요 3곡 이상 끝까지 연주!" },
-  { id: "song_all", emoji: "👑", title: "동요 콘서트 왕", desc: "동요 9곡을 모두 완주했어요" },
+  { id: "song_3", emoji: "🎹", title: "꼬마 피아니스트", desc: "노래 3곡 이상 끝까지 연주!" },
+  { id: "song_all", emoji: "👑", title: "노래 콘서트 왕", desc: "노래 9곡 이상 완주했어요" },
+  { id: "song_genre", emoji: "🌍", title: "장르 탐험가", desc: "동요·국악·클래식·팝·K-Pop 5개 장르를 모두 연주!" },
   { id: "rhythm_16th", emoji: "⚡", title: "16분음표 번개손", desc: "리듬 트레이닝 3단계 완주!" },
   { id: "rhythm_all", emoji: "🎼", title: "박자 그랜드마스터", desc: "리듬 따라 치기 10단계를 모두 완주!" },
+  { id: "rhythm_20", emoji: "🔥", title: "리듬 갓모드 정복", desc: "리듬 따라 치기 20단계(184 BPM) 완주!" },
   { id: "rhythm_pro", emoji: "🥁", title: "정박자 마스터", desc: "리듬 따라 치기 정확도 90% 이상" },
   { id: "streak_3", emoji: "🔥", title: "3일 연속 연습왕", desc: "3일 연속으로 음악 놀이를 했어요" },
   { id: "star_50", emoji: "🏆", title: "별 50개 수집가", desc: "모은 별이 50개를 넘었어요" }
@@ -170,6 +173,7 @@ export function evaluateBadges(progress: AppProgress): string[] {
   if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((st) => Boolean(progress.shootCleared[st]))) {
     earned.add("shoot_all");
   }
+  if (progress.shootCleared[20]) earned.add("shoot_20");
 
   const maxEar = Math.max(progress.earBest["5"] ?? 0, progress.earBest["7"] ?? 0, progress.earBest["8"] ?? 0);
   if (maxEar >= 8) earned.add("ear_sharp");
@@ -180,13 +184,20 @@ export function evaluateBadges(progress: AppProgress): string[] {
 
   const clearedSongs = Object.keys(progress.songsCleared).length;
   if (clearedSongs >= 3) earned.add("song_3");
-  if (clearedSongs >= SONGS.length) earned.add("song_all");
+  if (clearedSongs >= 9) earned.add("song_all");
+  const clearedGenres = new Set(
+    SONGS.filter((s) => Boolean(progress.songsCleared[s.id])).map((s) => s.category)
+  );
+  if (["children", "gugak", "classic", "pop", "kpop"].every((cat) => clearedGenres.has(cat as typeof SONGS[number]["category"]))) {
+    earned.add("song_genre");
+  }
 
   const rStages = progress.rhythmBest.stageClears ?? {};
   if (rStages[3]) earned.add("rhythm_16th");
   if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((st) => Boolean(rStages[st]))) {
     earned.add("rhythm_all");
   }
+  if (rStages[20]) earned.add("rhythm_20");
   const maxAcc = Object.values(rStages).reduce((acc, s) => Math.max(acc, s.bestAccuracy), 0);
   if (maxAcc >= 90) earned.add("rhythm_pro");
 

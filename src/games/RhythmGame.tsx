@@ -506,9 +506,11 @@ export function RhythmGame({
     for (const ev of eng.events) {
       if (ev.kind === "rest" || ev.outcome !== "pending") continue;
       const diffSec = (nowBeat - ev.startBeat) * beatSec;
+      const earlySec = Math.min(0.15, beatSec * 0.42);
+      const lateSec = Math.min(0.22, beatSec * 0.62);
       const inWindow =
-        ev.symbol === "sixteenth"
-          ? diffSec >= -0.15 && diffSec <= 0.22
+        ev.symbol === "sixteenth" || ev.symbol === "triplet"
+          ? diffSec >= -earlySec && diffSec <= lateSec
           : Math.abs(diffSec) <= 0.22;
       if (inWindow) {
         if (!candidate || ev.startBeat < candidate.startBeat) {
@@ -1229,8 +1231,8 @@ export function RhythmGame({
         <div>
           <h2>리듬 &amp; 박자 트레이닝</h2>
           <p className="lead" style={{ margin: 0 }}>
-            경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표, 점음표·셋잇단·당김음과 쉼표</b>의 길이를
-            손과 눈으로 익혀요! (1~10단계)
+            경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표, 점음표·셋잇단·당김음과 쉼표</b>를
+            익히는 테트리스급 <b>20단계</b>!
           </p>
         </div>
         <div className="seg" role="group" aria-label="리듬 놀이 고르기">
@@ -1266,7 +1268,7 @@ export function RhythmGame({
                 <button
                   key={st.stage}
                   type="button"
-                  className={`chip${stageNum === st.stage ? " active" : ""}`}
+                  className={`chip${st.tier ? ` tier-${st.tier}` : ""}${stageNum === st.stage ? " active" : ""}`}
                   onClick={() => {
                     soundEngine.ensureAudio();
                     selectStage(st.stage);

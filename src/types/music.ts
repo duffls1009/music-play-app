@@ -83,6 +83,8 @@ export interface NoteSymbolMeta {
   tip: string;
 }
 
+export type SongCategory = "children" | "gugak" | "classic" | "pop" | "kpop";
+
 export interface ShootStage {
   stage: number;
   pool: NoteSymbolId[];
@@ -92,9 +94,18 @@ export interface ShootStage {
   chip: string;
   sub: string;
   desc: string;
+  tier?: "basic" | "advanced" | "tetris" | "legend";
+  /** 블라인드 단계: 연습 모드가 아닐 때 기호 이름/박자 라벨을 강제로 숨겨요. */
+  forceHiddenLabel?: boolean;
+  /** 좌우 흔들림 배율 (기본 1). */
+  swayScale?: number;
+  /** 보스(큰 기호) 등장 주기 (기본 7마리마다). */
+  bossEvery?: number;
+  /** 보스 체력 (기본 2). */
+  bossHp?: number;
   /**
-   * 박자 계산(총 박 수) 문제로 내려올 두 기호 조합.
-   * 이 값이 있으면 화면에는 두 기호가 함께 그려지고,
+   * 박자 계산(총 박 수) 문제로 내려올 두 기호 또는 세 기호 조합.
+   * 이 값이 있으면 화면에는 기호들이 함께 그려지고,
    * 같은 '박자 값'을 가진 무기를 골라야 맞힐 수 있어요.
    */
   quizPairs?: NoteSymbolId[][];
@@ -109,8 +120,10 @@ export interface SongNote {
 
 export interface SongDef {
   id: string;
+  category: SongCategory;
   title: string;
   subtitle: string;
+  originNote?: string;
   bpm: number;
   timeSig: string;
   notes: SongNote[];

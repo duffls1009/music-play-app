@@ -11,6 +11,7 @@ import {
 import type { NoteSymbolId, ShootFireMode, ShootLabelMode } from "../types/music";
 
 interface NoteShooterGameProps {
+  clearedMap?: Record<number, { bestScore: number; bestCombo: number }>;
   fireMode: ShootFireMode;
   onChangeFireMode: (mode: ShootFireMode) => void;
   practiceMode: boolean;
@@ -107,6 +108,7 @@ function roundedRect(
 }
 
 export function NoteShooterGame({
+  clearedMap = {},
   fireMode,
   onChangeFireMode,
   practiceMode,
@@ -513,20 +515,21 @@ export function NoteShooterGame({
       s.lastLane = lane;
       s.spawnCount++;
 
-      const big = s.stage >= 2 && s.spawnCount % 7 === 0;
-      const ew = Math.min(quiz ? 132 : 104, laneW - 10) * (big ? 1.15 : 1);
+      const big = s.stage >= 2 && s.spawnCount % (st.bossEvery ?? 7) === 0;
+      const maxQuizW = quiz && quiz.length >= 3 ? 156 : quiz ? 132 : 104;
+      const ew = Math.min(maxQuizW, laneW - (quiz && quiz.length >= 3 ? 6 : 10)) * (big ? 1.12 : 1);
       s.enemies.push({
         type: typeId,
         quiz,
         quizBeats,
         big,
-        hp: big ? 2 : 1,
+        hp: big ? (st.bossHp ?? 2) : 1,
         x: laneW * lane + laneW / 2 + (Math.random() * 14 - 7),
         dx: 0,
         y: -52,
         w: ew,
-        h: ew * 1.05,
-        speed: (st.speed + Math.random() * 18) * (big ? 0.8 : 1) * (practiceRef.current ? 0.42 : 1),
+        h: ew * 1.02,
+        speed: (st.speed + Math.random() * 18) * (big ? 0.82 : 1) * (practiceRef.current ? 0.42 : 1),
         phase: Math.random() * Math.PI * 2,
         shakeUntil: 0,
         flashUntil: 0
@@ -555,12 +558,12 @@ export function NoteShooterGame({
         } else {
           setOverlay({
             visible: true,
-            title: "10단계까지 모두 성공! ★★★",
-            text: `${s.score}점 · 최고 ${s.best}콤보. 음표와 쉼표, 박자 계산 박사가 됐어요!`,
+            title: "20단계 테트리스 갓모드 정복! 👑★★★",
+            text: `${s.score}점 · 최고 ${s.best}콤보. 전설의 음표·쉼표·박자 암산 마스터가 됐어요!`,
             btnText: "↻ 1단계부터 다시 하기",
             action: "restart1"
           });
-          setMsg("온음표부터 셋잇단·당김음·박자 계산까지 모두 정복했어요!");
+          setMsg("온음표부터 3항 암산·220 스피드 갓모드까지 모두 정복했어요!");
         }
       } else {
         const st = SHOOT_STAGES[s.stage - 1];
@@ -681,7 +684,8 @@ export function NoteShooterGame({
       if (!s.finishing) {
         s.spawnIn -= dt * 1000;
         const st = SHOOT_STAGES[s.stage - 1];
-        if (s.spawnIn <= 0 && s.enemies.length < s.stage + 4) {
+        const maxEnemies = Math.min(10, Math.max(5, Math.ceil(s.stage * 0.45) + 4));
+        if (s.spawnIn <= 0 && s.enemies.length < maxEnemies) {
           spawnEnemy();
           s.spawnIn = st.spawnMs * (0.85 + Math.random() * 0.3) * (practiceRef.current ? 1.8 : 1);
         }
@@ -721,10 +725,12 @@ export function NoteShooterGame({
       });
 
       const shipY = s.h - 56;
+      const curStageDef = SHOOT_STAGES[s.stage - 1];
+      const sway = curStageDef?.swayScale ?? 1;
       for (let i = s.enemies.length - 1; i >= 0; i--) {
         const e = s.enemies[i];
         e.y += e.speed * dt * (s.finishing ? 0.25 : 1);
-        e.dx = Math.sin(now / 520 + e.phase) * 7;
+        e.dx = Math.sin(now / (sway > 1.2 ? 420 : 520) + e.phase) * 7 * sway;
         if (e.dead) {
           s.enemies.splice(i, 1);
           continue;
@@ -870,7 +876,9 @@ export function NoteShooterGame({
         ctx.restore();
       }
 
-      const lMode = labelModeRef.current;
+      const drawStageDef = SHOOT_STAGES[s.stage - 1];
+      const effectiveLabelMode =
+        drawStageDef?.forceHiddenLabel && !practiceRef.current ? "hidden" : labelModeRef.current;
       for (const e of s.enemies) {
         const meta = getSymbolMeta(e.type);
         const shake = now < e.shakeUntil ? Math.random() * 10 - 5 : 0;
@@ -890,7 +898,20 @@ export function NoteShooterGame({
         ctx.restore();
 
         const ns = Math.max(0.8, e.w / 100);
-        if (e.quiz && e.quiz.length > 0) {
+        if (e.quiz && e.quiz.length >= 3) {
+          // 3항 박자 계산 문제: 세 기호를 나란히 그리고 사이에 + 두 개 표시
+          const qs = Math.min(0.56, ns * 0.52);
+          const qy = effectiveLabelMode === "hidden" ? y : y - 6;
+          drawSymbolCanvas(ctx, x - e.w * 0.31, qy, e.quiz[0], qs, getSymbolMeta(e.quiz[0]).color, true);
+          drawSymbolCanvas(ctx, x, qy, e.quiz[1], qs, getSymbolMeta(e.quiz[1]).color, true);
+          drawSymbolCanvas(ctx, x + e.w * 0.31, qy, e.quiz[2], qs, getSymbolMeta(e.quiz[2]).color, true);
+          ctx.font = '700 15px "Jua", "Noto Sans KR", sans-serif';
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("+", x - e.w * 0.155, qy);
+          ctx.fillText("+", x + e.w * 0.155, qy);
+        } else if (e.quiz && e.quiz.length > 0) {
           // 박자 계산 문제: 두 기호를 나란히 보여 주고 사이에 + 를 그린다
           const qs = Math.min(0.72, ns * 0.66);
           drawSymbolCanvas(ctx, x - e.w * 0.26, y - 4, e.quiz[0], qs, getSymbolMeta(e.quiz[0]).color, true);
@@ -910,7 +931,7 @@ export function NoteShooterGame({
           ctx.fillText("+", x, y - 4);
         } else {
           const symbolY =
-            lMode === "hidden"
+            effectiveLabelMode === "hidden"
               ? y
               : e.type === "whole" || e.type.endsWith("Rest")
                 ? y - e.h * 0.14
@@ -926,8 +947,9 @@ export function NoteShooterGame({
           );
         }
 
-        if (lMode !== "hidden") {
-          const pillLabel = e.quiz ? "합은 몇 박?" : lMode === "name" ? meta.name : meta.beatLabel;
+        if (effectiveLabelMode !== "hidden") {
+          const pillLabel =
+            e.quiz ? "합은 몇 박?" : effectiveLabelMode === "name" ? meta.name : meta.beatLabel;
           ctx.font = '700 14px "Noto Sans KR", sans-serif';
           const tw = ctx.measureText(pillLabel).width + 18;
           roundedRect(ctx, x - tw / 2, y + e.h / 2 - 28, tw, 23, 11.5);
@@ -946,7 +968,7 @@ export function NoteShooterGame({
           for (let i = 0; i < e.hp; i++) {
             ctx.fillStyle = "#fb7185";
             ctx.beginPath();
-            ctx.arc(x - 9 + i * 18, y - e.h / 2 - 11, 5.5, 0, Math.PI * 2);
+            ctx.arc(x - ((e.hp - 1) * 16) / 2 + i * 16, y - e.h / 2 - 11, 5.5, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -1144,7 +1166,7 @@ export function NoteShooterGame({
         <div>
           <h2>음표·쉼표 슈팅</h2>
           <p className="lead" style={{ margin: 0 }}>
-            우주선을 움직여 내려오는 기호와 <b>같은 음표·쉼표</b>를 골라 맞혀보세요!
+            음표·쉼표·박자 암산부터 테트리스 갓모드까지 도전하는 <b>20단계</b>!
           </p>
         </div>
         <div className="row">
@@ -1186,20 +1208,24 @@ export function NoteShooterGame({
       )}
 
       <div className="chips shoot-stages" role="group" aria-label="단계 고르기">
-        {SHOOT_STAGES.map((st) => (
-          <button
-            key={st.stage}
-            type="button"
-            className={`chip${stageNum === st.stage ? " active" : ""}`}
-            onClick={() => {
-              soundEngine.ensureAudio();
-              selectStage(st.stage, false);
-            }}
-          >
-            {st.chip}
-            <small>{st.sub}</small>
-          </button>
-        ))}
+        {SHOOT_STAGES.map((st) => {
+          const cleared = Boolean(clearedMap[st.stage]);
+          return (
+            <button
+              key={st.stage}
+              type="button"
+              className={`chip${st.tier ? ` tier-${st.tier}` : ""}${stageNum === st.stage ? " active" : ""}`}
+              onClick={() => {
+                soundEngine.ensureAudio();
+                selectStage(st.stage, false);
+              }}
+            >
+              {cleared ? "★ " : ""}
+              {st.chip}
+              <small>{st.sub}</small>
+            </button>
+          );
+        })}
       </div>
 
       <div className="row spread" style={{ marginBottom: 10 }}>
@@ -1270,6 +1296,9 @@ export function NoteShooterGame({
         <span className="pill">
           무기 <b>Lv.{hud.weaponLv}</b>
         </span>
+        {currentStage.forceHiddenLabel && !practiceMode && (
+          <span className="pill blind-pill">🙈 라벨 숨김</span>
+        )}
         <span className="pill shoot-hearts" aria-label={`남은 하트 ${hud.hearts}개`}>
           {"♥♥♥".slice(0, hud.hearts) + "♡♡♡".slice(0, 3 - hud.hearts)}
         </span>

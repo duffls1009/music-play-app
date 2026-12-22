@@ -17,6 +17,7 @@ export interface RhythmStageDef {
   title: string;
   sub: string;
   bpm: number;
+  tier?: "basic" | "advanced" | "tetris" | "legend";
   desc: string;
   measures: number;
   events: RhythmEvent[];
@@ -365,9 +366,159 @@ const STAGE_10_MEASURES: AtomType[][] = [
   ["quarterRest", "eighthRest", "eighthSingle", "quarter", "quarter"]
 ];
 
+// 11–20단계: 테트리스 한계 돌파 코스
+const STAGE_11_MEASURES: AtomType[][] = [
+  ["sixteenthQuad", "sixteenthQuad", "eighthPair", "quarter"],
+  ["sixteenthPair", "eighthSingle", "sixteenthQuad", "sixteenthPair", "eighthSingle", "quarter"],
+  ["quarter", "sixteenthQuad", "sixteenthQuad", "quarter"],
+  ["eighthPair", "sixteenthQuad", "sixteenthPair", "eighthSingle", "quarter"],
+  ["sixteenthQuad", "eighthRest", "eighthSingle", "sixteenthQuad", "quarter"],
+  ["sixteenthPair", "eighthSingle", "sixteenthPair", "eighthSingle", "half"],
+  ["half", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "quarterRest", "sixteenthQuad", "eighthPair"],
+  ["sixteenthQuad", "sixteenthQuad", "quarterRest", "quarter"],
+  ["sixteenthPair", "eighthSingle", "sixteenthQuad", "half"]
+];
+
+const STAGE_12_MEASURES: AtomType[][] = [
+  ["dottedQuarter", "eighthSingle", "eighthRest", "quarter", "eighthSingle"],
+  ["eighthRest", "dottedQuarter", "eighthSingle", "eighthSingle", "quarter"],
+  ["dottedQuarter", "eighthSingle", "dottedQuarter", "eighthSingle"],
+  ["eighthRest", "eighthSingle", "dottedQuarter", "eighthSingle", "quarter"],
+  ["dottedQuarter", "eighthSingle", "sixteenthQuad", "quarter"],
+  ["eighthSingle", "quarter", "eighthSingle", "dottedQuarter", "eighthSingle"],
+  ["dottedQuarter", "dottedQuarter", "eighthPair"],
+  ["quarterRest", "dottedQuarter", "eighthSingle", "eighthPair"],
+  ["dottedQuarter", "eighthSingle", "eighthRest", "sixteenthQuad", "eighthSingle"],
+  ["dottedQuarter", "eighthSingle", "quarter", "quarterRest"]
+];
+
+const STAGE_13_MEASURES: AtomType[][] = [
+  ["triplet", "sixteenthQuad", "triplet", "quarter"],
+  ["sixteenthQuad", "triplet", "sixteenthQuad", "quarter"],
+  ["triplet", "triplet", "sixteenthQuad", "quarter"],
+  ["quarter", "triplet", "sixteenthQuad", "triplet"],
+  ["sixteenthQuad", "sixteenthQuad", "triplet", "triplet"],
+  ["triplet", "eighthPair", "triplet", "eighthPair"],
+  ["triplet", "sixteenthPair", "eighthSingle", "triplet", "quarter"],
+  ["eighthRest", "eighthSingle", "triplet", "sixteenthQuad", "triplet"],
+  ["triplet", "triplet", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "triplet", "quarter", "triplet"]
+];
+
+const STAGE_14_MEASURES: AtomType[][] = [
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "quarter", "sixteenthQuad", "quarter"],
+  ["sixteenthQuad", "sixteenthRest", "sixteenthRest", "eighthSingle", "quarterRest", "quarter"],
+  ["eighthRest", "eighthSingle", "sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad", "quarter"],
+  ["quarterRest", "sixteenthRest", "sixteenthRest", "eighthSingle", "eighthPair", "quarter"],
+  ["sixteenthPair", "eighthSingle", "sixteenthRest", "sixteenthRest", "eighthSingle", "quarter", "quarter"],
+  ["sixteenthRest", "sixteenthRest", "sixteenthPair", "quarter", "sixteenthQuad", "quarter"],
+  ["quarter", "sixteenthRest", "sixteenthRest", "eighthSingle", "eighthRest", "eighthSingle", "quarter"],
+  ["sixteenthQuad", "eighthRest", "eighthSingle", "sixteenthRest", "sixteenthRest", "eighthSingle", "quarter"],
+  ["halfRest", "sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad", "eighthPair", "quarter"]
+];
+
+const STAGE_15_MEASURES: AtomType[][] = [
+  ["eighthRest", "quarter", "eighthSingle", "sixteenthPair", "eighthSingle", "quarter"],
+  ["quarter", "eighthRest", "quarter", "eighthSingle", "sixteenthQuad"],
+  ["eighthSingle", "quarter", "eighthSingle", "eighthRest", "quarter", "eighthSingle"],
+  ["sixteenthPair", "eighthSingle", "eighthRest", "quarter", "eighthSingle", "quarter"],
+  ["dottedQuarter", "eighthSingle", "eighthRest", "sixteenthQuad", "eighthSingle"],
+  ["eighthRest", "eighthSingle", "quarter", "eighthRest", "eighthSingle", "sixteenthQuad"],
+  ["quarter", "sixteenthPair", "eighthSingle", "eighthRest", "quarter", "eighthSingle"],
+  ["eighthRest", "quarter", "eighthRest", "quarter", "quarter"],
+  ["sixteenthQuad", "eighthRest", "quarter", "eighthSingle", "quarter"],
+  ["eighthSingle", "quarter", "eighthSingle", "sixteenthPair", "eighthSingle", "quarter"],
+  ["dottedQuarter", "eighthSingle", "eighthRest", "quarter", "eighthSingle"],
+  ["eighthRest", "sixteenthPair", "eighthSingle", "eighthSingle", "half"]
+];
+
+const STAGE_16_MEASURES: AtomType[][] = [
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthQuad", "quarter"],
+  ["quarter", "sixteenthQuad", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "eighthPair", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthPair", "eighthSingle", "quarter"],
+  ["sixteenthQuad", "sixteenthQuad", "quarterRest", "sixteenthQuad"],
+  ["sixteenthPair", "eighthSingle", "sixteenthQuad", "sixteenthQuad", "quarter"],
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthQuad", "eighthPair"],
+  ["eighthRest", "eighthSingle", "sixteenthQuad", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "dottedQuarter", "eighthSingle"],
+  ["sixteenthQuad", "quarter", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "eighthRest", "eighthSingle", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthQuad", "quarterRest"]
+];
+
+const STAGE_17_MEASURES: AtomType[][] = [
+  ["triplet", "sixteenthQuad", "triplet", "sixteenthQuad"],
+  ["sixteenthQuad", "triplet", "sixteenthQuad", "triplet"],
+  ["triplet", "triplet", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "triplet", "triplet"],
+  ["triplet", "sixteenthPair", "eighthSingle", "triplet", "sixteenthQuad"],
+  ["dottedQuarter", "eighthSingle", "triplet", "sixteenthQuad"],
+  ["eighthRest", "eighthSingle", "triplet", "sixteenthQuad", "triplet"],
+  ["triplet", "quarterRest", "sixteenthQuad", "triplet"],
+  ["sixteenthQuad", "triplet", "sixteenthPair", "eighthSingle", "triplet"],
+  ["triplet", "triplet", "sixteenthPair", "eighthSingle", "sixteenthQuad"],
+  ["sixteenthQuad", "eighthPair", "triplet", "sixteenthQuad"],
+  ["triplet", "sixteenthQuad", "triplet", "quarter"]
+];
+
+const STAGE_18_MEASURES: AtomType[][] = [
+  ["sixteenthQuad", "quarterRest", "sixteenthQuad", "quarterRest"],
+  ["quarterRest", "triplet", "eighthRest", "eighthSingle", "quarterRest"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "quarterRest", "sixteenthQuad", "quarterRest"],
+  ["eighthRest", "eighthSingle", "quarterRest", "sixteenthQuad", "quarterRest"],
+  ["sixteenthQuad", "halfRest", "sixteenthRest", "sixteenthRest", "eighthSingle"],
+  ["quarterRest", "sixteenthQuad", "sixteenthRest", "sixteenthRest", "eighthSingle", "quarterRest"],
+  ["dottedQuarter", "eighthSingle", "quarterRest", "sixteenthRest", "sixteenthRest", "eighthSingle"],
+  ["eighthRest", "quarter", "eighthSingle", "halfRest"],
+  ["sixteenthQuad", "quarterRest", "sixteenthRest", "sixteenthRest", "eighthSingle", "quarter"],
+  ["quarterRest", "eighthRest", "eighthSingle", "quarterRest", "sixteenthQuad"],
+  ["halfRest", "sixteenthQuad", "sixteenthQuad"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "quarterRest", "quarterRest", "quarter"]
+];
+
+const STAGE_19_MEASURES: AtomType[][] = [
+  ["sixteenthQuad", "triplet", "sixteenthQuad", "eighthPair"],
+  ["dottedQuarter", "eighthSingle", "sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad"],
+  ["eighthRest", "quarter", "eighthSingle", "sixteenthQuad", "triplet"],
+  ["sixteenthQuad", "sixteenthQuad", "triplet", "quarterRest"],
+  ["triplet", "sixteenthPair", "eighthSingle", "eighthRest", "quarter", "eighthSingle"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad", "triplet", "sixteenthQuad"],
+  ["quarter", "sixteenthQuad", "eighthRest", "quarter", "eighthSingle"],
+  ["sixteenthQuad", "dottedQuarter", "eighthSingle", "triplet"],
+  ["triplet", "triplet", "sixteenthQuad", "sixteenthQuad"],
+  ["eighthRest", "eighthSingle", "sixteenthQuad", "sixteenthPair", "eighthSingle", "quarterRest"],
+  ["sixteenthQuad", "eighthRest", "quarter", "eighthSingle", "sixteenthQuad"],
+  ["triplet", "sixteenthQuad", "sixteenthRest", "sixteenthRest", "eighthSingle", "triplet"],
+  ["sixteenthQuad", "sixteenthQuad", "dottedQuarter", "eighthSingle"],
+  ["quarterRest", "sixteenthQuad", "triplet", "quarter"]
+];
+
+const STAGE_20_MEASURES: AtomType[][] = [
+  ["sixteenthQuad", "sixteenthQuad", "triplet", "sixteenthQuad"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad", "eighthRest", "quarter", "eighthSingle"],
+  ["triplet", "sixteenthQuad", "sixteenthQuad", "triplet"],
+  ["dottedQuarter", "eighthSingle", "sixteenthQuad", "sixteenthPair", "eighthSingle"],
+  ["sixteenthQuad", "quarterRest", "sixteenthQuad", "sixteenthQuad"],
+  ["eighthRest", "quarter", "eighthSingle", "triplet", "sixteenthQuad"],
+  ["sixteenthQuad", "triplet", "sixteenthRest", "sixteenthRest", "eighthSingle", "sixteenthQuad"],
+  ["triplet", "triplet", "triplet", "sixteenthQuad"],
+  ["sixteenthQuad", "sixteenthQuad", "eighthRest", "eighthSingle", "sixteenthQuad"],
+  ["sixteenthPair", "eighthSingle", "sixteenthQuad", "triplet", "quarterRest"],
+  ["eighthRest", "eighthSingle", "sixteenthQuad", "dottedQuarter", "eighthSingle"],
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthQuad", "triplet"],
+  ["sixteenthRest", "sixteenthRest", "eighthSingle", "triplet", "sixteenthQuad", "quarterRest"],
+  ["triplet", "sixteenthQuad", "eighthRest", "quarter", "eighthSingle"],
+  ["sixteenthQuad", "sixteenthQuad", "sixteenthQuad", "sixteenthQuad"],
+  ["triplet", "sixteenthQuad", "quarter", "quarter"]
+];
+
 export const RHYTHM_STAGES: RhythmStageDef[] = [
   {
     stage: 1,
+    tier: "basic",
     title: "1단계 · 기본 박자",
     sub: "4분·2분·온음표",
     bpm: 92,
@@ -378,6 +529,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 2,
+    tier: "basic",
     title: "2단계 · 8분음표",
     sub: "8분음표·2분쉼표",
     bpm: 96,
@@ -388,6 +540,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 3,
+    tier: "basic",
     title: "3단계 · 16분음표",
     sub: "16분·8분쉼표",
     bpm: 92,
@@ -398,6 +551,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 4,
+    tier: "basic",
     title: "4단계 · 마스터 종합",
     sub: "모든 음표·쉼표",
     bpm: 100,
@@ -408,6 +562,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 5,
+    tier: "advanced",
     title: "5단계 · 점4분음표",
     sub: "점4분+8분",
     bpm: 100,
@@ -418,6 +573,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 6,
+    tier: "advanced",
     title: "6단계 · 8분쉼표 응용",
     sub: "8분쉼표·16분",
     bpm: 104,
@@ -428,6 +584,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 7,
+    tier: "advanced",
     title: "7단계 · 셋잇단음표",
     sub: "셋잇단음표",
     bpm: 80,
@@ -438,6 +595,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 8,
+    tier: "advanced",
     title: "8단계 · 당김음",
     sub: "싱코페이션",
     bpm: 104,
@@ -448,6 +606,7 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 9,
+    tier: "advanced",
     title: "9단계 · 복합 쉼표",
     sub: "복합 쉼표",
     bpm: 108,
@@ -458,12 +617,124 @@ export const RHYTHM_STAGES: RhythmStageDef[] = [
   },
   {
     stage: 10,
+    tier: "advanced",
     title: "10단계 · 스피드 마스터",
-    sub: "빠른 템포",
+    sub: "124 BPM",
     bpm: 124,
-    desc: "점4분·셋잇단·16분·당김음이 모두 나오는 마지막 무대! 빠르게도 도전!",
+    desc: "점4분·셋잇단·16분·당김음이 모두 나오는 빠른 무대! 11단계부터 테트리스 시작!",
     measures: STAGE_10_MEASURES.length,
     totalBeats: STAGE_10_MEASURES.length * 4,
     events: buildStageEvents(STAGE_10_MEASURES)
+  },
+  // 11–20단계: 테트리스 한계 돌파 코스
+  {
+    stage: 11,
+    tier: "tetris",
+    title: "11단계 · 16분 질주",
+    sub: "128 BPM",
+    bpm: 128,
+    desc: "⚡ 테트리스 구간 진입! 16분 4연음과 2연음+8분 조합을 양손 번갈아 질주해요!",
+    measures: STAGE_11_MEASURES.length,
+    totalBeats: STAGE_11_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_11_MEASURES)
+  },
+  {
+    stage: 12,
+    tier: "tetris",
+    title: "12단계 · 점음표 당김음",
+    sub: "132 BPM",
+    bpm: 132,
+    desc: "점4분음표와 8분음표 엇박 당김음이 몰아쳐요! 리듬을 타며 정확히!",
+    measures: STAGE_12_MEASURES.length,
+    totalBeats: STAGE_12_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_12_MEASURES)
+  },
+  {
+    stage: 13,
+    tier: "tetris",
+    title: "13단계 · 셋잇단 스윙",
+    sub: "124 BPM",
+    bpm: 124,
+    desc: "3등분(셋잇단)과 4등분(16분음표)을 한 마디 안에서 빠르게 전환해요!",
+    measures: STAGE_13_MEASURES.length,
+    totalBeats: STAGE_13_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_13_MEASURES)
+  },
+  {
+    stage: 14,
+    tier: "tetris",
+    title: "14단계 · 16분쉼표 함정",
+    sub: "136 BPM",
+    bpm: 136,
+    desc: "16분쉼표와 8분쉼표가 함정처럼 숨어 있어요! 쉴 곳을 꼭 지켜요!",
+    measures: STAGE_14_MEASURES.length,
+    totalBeats: STAGE_14_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_14_MEASURES)
+  },
+  {
+    stage: 15,
+    tier: "tetris",
+    title: "15단계 · 엇박 러시",
+    sub: "144 BPM",
+    bpm: 144,
+    desc: "12마디 엇박 싱코페이션 + 16분 2연음 러시! 양손 균형을 유지해요!",
+    measures: STAGE_15_MEASURES.length,
+    totalBeats: STAGE_15_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_15_MEASURES)
+  },
+  {
+    stage: 16,
+    tier: "tetris",
+    title: "16단계 · 연타 챌린지",
+    sub: "152 BPM",
+    bpm: 152,
+    desc: "한 마디에 16분 4연음이 2~3번씩 연속! 손목 힘 빼고 가볍게 연타해요!",
+    measures: STAGE_16_MEASURES.length,
+    totalBeats: STAGE_16_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_16_MEASURES)
+  },
+  {
+    stage: 17,
+    tier: "tetris",
+    title: "17단계 · 셋잇단×16분",
+    sub: "156 BPM",
+    bpm: 156,
+    desc: "3등분과 4등분이 쉴 틈 없이 교차해요! 말하기(타카카·티카티카)가 필수!",
+    measures: STAGE_17_MEASURES.length,
+    totalBeats: STAGE_17_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_17_MEASURES)
+  },
+  {
+    stage: 18,
+    tier: "legend",
+    title: "18단계 · 침묵의 지뢰밭",
+    sub: "164 BPM",
+    bpm: 164,
+    desc: "🔥 고속 템포 속 4분·8분·16분 쉼표 급브레이크! 흥분하지 말고 침착하게!",
+    measures: STAGE_18_MEASURES.length,
+    totalBeats: STAGE_18_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_18_MEASURES)
+  },
+  {
+    stage: 19,
+    tier: "legend",
+    title: "19단계 · 초음속 마라톤",
+    sub: "174 BPM",
+    bpm: 174,
+    desc: "🔥 전 원소 총출동 14마디 고속 지구전! 눈과 귀와 손가락이 하나가 될 시간!",
+    measures: STAGE_19_MEASURES.length,
+    totalBeats: STAGE_19_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_19_MEASURES)
+  },
+  {
+    stage: 20,
+    tier: "legend",
+    title: "20단계 · 👑 테트리스 갓모드",
+    sub: "184 BPM",
+    bpm: 184,
+    desc: "👑 영원히 못 깰 것 같은 16마디 184 BPM 극한 풀코스! 도전하는 것만으로도 전설!",
+    measures: STAGE_20_MEASURES.length,
+    totalBeats: STAGE_20_MEASURES.length * 4,
+    events: buildStageEvents(STAGE_20_MEASURES)
   }
 ];

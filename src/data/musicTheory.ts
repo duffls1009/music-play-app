@@ -394,6 +394,7 @@ export function formatBeatAmount(beats: number): string {
 export const SHOOT_STAGES: ShootStage[] = [
   {
     stage: 1,
+    tier: "basic",
     pool: ["whole", "half", "quarter"],
     goal: 10,
     speed: 58,
@@ -404,6 +405,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 2,
+    tier: "basic",
     pool: ["whole", "dottedHalf", "half", "quarter", "eighth"],
     goal: 12,
     speed: 74,
@@ -414,6 +416,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 3,
+    tier: "basic",
     pool: ["whole", "half", "quarter", "eighth", "sixteenth"],
     goal: 14,
     speed: 92,
@@ -424,6 +427,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 4,
+    tier: "basic",
     pool: ["wholeRest", "halfRest", "quarterRest", "eighthRest"],
     goal: 12,
     speed: 72,
@@ -434,6 +438,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 5,
+    tier: "advanced",
     pool: ["half", "quarter", "eighth", "sixteenth", "quarterRest", "eighthRest"],
     goal: 14,
     speed: 88,
@@ -444,6 +449,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 6,
+    tier: "advanced",
     pool: ["dottedHalf", "dottedQuarter", "half", "quarter", "eighth"],
     goal: 14,
     speed: 96,
@@ -454,16 +460,18 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 7,
+    tier: "advanced",
     pool: ["eighth", "sixteenth", "eighthRest", "sixteenthRest", "quarterRest"],
     goal: 15,
     speed: 104,
     spawnMs: 1120,
     chip: "7단계",
     sub: "16분쉼표",
-    desc: "빗금 2개 16분쉼표까지! 8분·16분 음표와 쉼표를 빠르게 구분해요."
+    desc: "왼쪽 꼬리 2개 16분쉼표까지! 8분·16분 음표와 쉼표를 빠르게 구분해요."
   },
   {
     stage: 8,
+    tier: "advanced",
     pool: ["triplet", "tie", "quarter", "eighth", "dottedQuarter"],
     goal: 16,
     speed: 112,
@@ -474,6 +482,7 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 9,
+    tier: "advanced",
     pool: ["wholeRest", "halfRest", "quarterRest", "eighthRest", "sixteenthRest", "whole"],
     goal: 16,
     speed: 116,
@@ -484,13 +493,14 @@ export const SHOOT_STAGES: ShootStage[] = [
   },
   {
     stage: 10,
+    tier: "advanced",
     pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
     goal: 14,
     speed: 112,
     spawnMs: 1340,
     chip: "10단계",
     sub: "박자 계산",
-    desc: "두 기호를 더한 '총 박 수'를 계산해, 그 박자를 가진 무기를 골라 쏘는 마지막 관문!",
+    desc: "두 기호를 더한 '총 박 수'를 계산해, 그 박자를 가진 무기를 골라 쏘는 관문!",
     quizPairs: [
       ["half", "quarter"],
       ["quarter", "eighth"],
@@ -503,5 +513,190 @@ export const SHOOT_STAGES: ShootStage[] = [
       ["eighthRest", "eighth"]
     ],
     quizRate: 0.85
+  },
+  // 11–20단계: 테트리스 한계 돌파 코스
+  {
+    stage: 11,
+    tier: "tetris",
+    pool: ["whole", "half", "quarter", "eighth", "sixteenth", "sixteenthRest"],
+    goal: 16,
+    speed: 126,
+    spawnMs: 1020,
+    chip: "11단계",
+    sub: "하이퍼 혼합",
+    desc: "⚡ 테트리스 구간 진입! 속도가 부쩍 빨라진 음표·16분쉼표 혼합전 16개!"
+  },
+  {
+    stage: 12,
+    tier: "tetris",
+    pool: ["dottedHalf", "dottedQuarter", "half", "quarter", "eighth", "sixteenth"],
+    goal: 16,
+    speed: 134,
+    spawnMs: 980,
+    chip: "12단계",
+    sub: "점음표 고속",
+    desc: "점2분·점4분음표와 16분음표가 폭포처럼 내려와요! 16개 연속 격파!"
+  },
+  {
+    stage: 13,
+    tier: "tetris",
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 16,
+    speed: 130,
+    spawnMs: 1160,
+    chip: "13단계",
+    sub: "16분 계산",
+    desc: "16분음표가 섞인 박자 계산 고속전! 16분×2=½박, 16분×2+8분=1박을 암산해요!",
+    quizPairs: [
+      ["sixteenth", "sixteenth"],
+      ["eighth", "eighth"],
+      ["quarter", "eighth"],
+      ["dottedQuarter", "eighth"],
+      ["half", "quarter"],
+      ["half", "half"],
+      ["quarterRest", "half"],
+      ["sixteenth", "sixteenth", "eighth"]
+    ],
+    quizRate: 0.9
+  },
+  {
+    stage: 14,
+    tier: "tetris",
+    forceHiddenLabel: true,
+    pool: ["half", "dottedQuarter", "quarter", "eighth", "sixteenth", "sixteenthRest"],
+    goal: 18,
+    speed: 144,
+    spawnMs: 920,
+    chip: "14단계",
+    sub: "노라벨 암기",
+    desc: "🙈 이름·박자 라벨이 숨겨져요! 기호 모양만 보고 순식간에 맞혀보세요."
+  },
+  {
+    stage: 15,
+    tier: "tetris",
+    swayScale: 2.0,
+    bossEvery: 5,
+    pool: ["triplet", "tie", "dottedQuarter", "sixteenth", "eighthRest", "sixteenthRest"],
+    goal: 18,
+    speed: 156,
+    spawnMs: 860,
+    chip: "15단계",
+    sub: "지그재그 폭풍",
+    desc: "기호들이 크게 좌우로 흔들리고 5마리마다 큰 보스가 등장해요! 18개 도전!"
+  },
+  {
+    stage: 16,
+    tier: "tetris",
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 18,
+    speed: 146,
+    spawnMs: 1080,
+    chip: "16단계",
+    sub: "3항 암산",
+    desc: "기호 3개를 한꺼번에 더하는 초고속 암산 우주전! 총 박 수를 빠르게 찾아요!",
+    quizPairs: [
+      ["sixteenth", "sixteenth", "eighth"],
+      ["eighth", "eighth", "eighth"],
+      ["quarter", "eighth", "eighth"],
+      ["quarter", "quarter", "quarter"],
+      ["half", "quarter", "quarter"],
+      ["dottedQuarter", "eighth", "quarter"],
+      ["eighthRest", "eighth", "quarter"],
+      ["sixteenth", "sixteenth", "quarterRest"]
+    ],
+    quizRate: 0.92
+  },
+  {
+    stage: 17,
+    tier: "tetris",
+    forceHiddenLabel: true,
+    swayScale: 2.2,
+    bossEvery: 4,
+    pool: ["whole", "dottedQuarter", "quarter", "eighth", "sixteenth", "sixteenthRest"],
+    goal: 20,
+    speed: 174,
+    spawnMs: 790,
+    chip: "17단계",
+    sub: "블라인드 마하",
+    desc: "🙈 라벨 숨김 + 지그재그 + 4마리마다 보스! 마하 속도로 20개 격파!"
+  },
+  {
+    stage: 18,
+    tier: "legend",
+    swayScale: 1.8,
+    bossEvery: 4,
+    bossHp: 3,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 20,
+    speed: 168,
+    spawnMs: 940,
+    chip: "18단계",
+    sub: "보스 계산 러시",
+    desc: "🔥 체력 3 보스가 2~3항 박자 암산을 들고 내려와요! 전설의 계산 러시!" ,
+    quizPairs: [
+      ["sixteenth", "sixteenth"],
+      ["eighth", "eighth"],
+      ["quarter", "eighth"],
+      ["dottedQuarter", "eighth"],
+      ["half", "quarter"],
+      ["half", "half"],
+      ["quarterRest", "half"],
+      ["sixteenth", "sixteenth", "eighth"],
+      ["eighth", "eighth", "eighth"],
+      ["quarter", "eighth", "eighth"],
+      ["quarter", "quarter", "quarter"],
+      ["half", "quarter", "quarter"],
+      ["dottedQuarter", "eighth", "quarter"],
+      ["eighthRest", "eighth", "quarter"],
+      ["sixteenth", "sixteenth", "quarterRest"]
+    ],
+    quizRate: 0.9
+  },
+  {
+    stage: 19,
+    tier: "legend",
+    forceHiddenLabel: true,
+    swayScale: 2.4,
+    bossEvery: 4,
+    bossHp: 3,
+    pool: ["dottedHalf", "dottedQuarter", "triplet", "tie", "sixteenth", "sixteenthRest"],
+    goal: 22,
+    speed: 196,
+    spawnMs: 710,
+    chip: "19단계",
+    sub: "중력 폭주",
+    desc: "🔥 테트리스 최고 레벨 직전! 노라벨·체력 3 보스·초고속 낙하 22개 생존전!"
+  },
+  {
+    stage: 20,
+    tier: "legend",
+    forceHiddenLabel: true,
+    swayScale: 2.6,
+    bossEvery: 3,
+    bossHp: 3,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 25,
+    speed: 220,
+    spawnMs: 640,
+    chip: "20단계",
+    sub: "👑 갓모드",
+    desc: "👑 영원히 못 깰 것 같은 최후의 관문! 노라벨+2~3항 암산+체력 3 보스+220 스피드 25개!",
+    quizPairs: [
+      ["sixteenth", "sixteenth"],
+      ["eighth", "eighth"],
+      ["quarter", "eighth"],
+      ["dottedQuarter", "eighth"],
+      ["half", "quarter"],
+      ["half", "half"],
+      ["sixteenth", "sixteenth", "eighth"],
+      ["eighth", "eighth", "eighth"],
+      ["quarter", "eighth", "eighth"],
+      ["quarter", "quarter", "quarter"],
+      ["half", "quarter", "quarter"],
+      ["dottedQuarter", "eighth", "quarter"],
+      ["eighthRest", "eighth", "quarter"],
+      ["sixteenth", "sixteenth", "quarterRest"]
+    ],
+    quizRate: 0.65
   }
 ];

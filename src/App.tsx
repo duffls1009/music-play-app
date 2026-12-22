@@ -25,7 +25,7 @@ const MODES: Array<{ id: GameMode; ico: string; name: string; desc: string }> = 
   { id: "mole", ico: "♩", name: "두더지 잡기", desc: "악보 보고 계이름 찾기" },
   { id: "shoot", ico: "➤", name: "음표·쉼표 슈팅", desc: "같은 기호 발사해서 맞히기" },
   { id: "ear", ico: "♫", name: "소리 맞히기", desc: "귀로 듣고 건반 찾기" },
-  { id: "song", ico: "♪", name: "동요 따라 치기", desc: "9곡 박자 맞춰 연주" },
+  { id: "song", ico: "♪", name: "노래 따라 치기", desc: "동요·국악·클래식·팝·K-Pop" },
   { id: "rhythm", ico: "★", name: "리듬 & 박자", desc: "음표·쉼표 박자 트레이닝" },
   { id: "free", ico: "♬", name: "자유 연주", desc: "음색·메트로놈·녹음" },
   { id: "challenge", ico: "⚡", name: "음악 챌린지", desc: "음정·화음·조표·기호" }
@@ -54,6 +54,7 @@ const GAME_ALIASES: Record<string, GameMode> = {
   소리: "ear",
   song: "song",
   동요: "song",
+  노래: "song",
   rhythm: "rhythm",
   리듬: "rhythm",
   free: "free",
@@ -584,6 +585,7 @@ export function App() {
 
         {mode === "shoot" && (
           <NoteShooterGame
+            clearedMap={progress.shootCleared}
             fireMode={progress.settings.shootFireMode}
             onChangeFireMode={(shootFireMode) => updateSettings({ shootFireMode })}
             practiceMode={progress.settings.practiceMode}

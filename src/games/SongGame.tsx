@@ -2,7 +2,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { soundEngine } from "../audio/soundEngine";
 import { createSimpleStaffNote, StaffCard } from "../components/MusicNotation";
 import { WHITE_NOTES } from "../data/musicTheory";
-import { SONGS } from "../data/songs";
+import { SONG_CATEGORIES, SONGS } from "../data/songs";
+import type { SongCategory } from "../types/music";
 
 export interface SongGameHandle {
   handleKeyPress: (index: number, el: HTMLButtonElement | null) => void;
@@ -38,11 +39,13 @@ function findSongIndex(songRef?: string): number {
 }
 
 function beatBadge(beat: number): string {
-  if (beat >= 3) return `${beat}박`;
-  if (beat === 2) return "2박";
-  if (beat === 1.5) return "1.5";
-  if (beat === 1) return "1박";
-  return "½";
+  if (beat === 0.25) return "¼";
+  if (beat === 0.5) return "½";
+  if (beat === 1.5) return "1½";
+  if (beat === 2.5) return "2½";
+  if (beat === 3.5) return "3½";
+  if (Number.isInteger(beat)) return `${beat}박`;
+  return String(beat);
 }
 
 export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongGame(
@@ -63,6 +66,9 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
   ref
 ) {
   const [songIdx, setSongIdx] = useState(() => findSongIndex(initialSongId));
+  const [genreFilter, setGenreFilter] = useState<SongCategory | "all">(() =>
+    initialSongId ? SONGS[findSongIndex(initialSongId)].category : "all"
+  );
   const [pos, setPos] = useState(0);
   const [tempoScale, setTempoScale] = useState<0.75 | 1 | 1.25>(1);
   const [demoStep, setDemoStep] = useState<number | null>(null);
@@ -158,7 +164,7 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
 
       if (demoActiveRef.current) return;
       if (finished) {
-        setMsg("노래를 완성했어요! 다른 동요도 골라볼까요?");
+        setMsg("노래를 완성했어요! 다른 장르의 곡도 골라볼까요?");
         return;
       }
       if (i === expected || anyKey) {
@@ -198,9 +204,9 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
     <div className="panel on">
       <div className="row spread">
         <div>
-          <h2>동요 따라 치기</h2>
+          <h2>노래 따라 치기</h2>
           <p className="lead" style={{ margin: 0 }}>
-            반짝이는 건반을 순서대로 누르면 노래가 완성돼요! ({SONGS.length}곡 수록)
+            동요·국악·클래식·세계 팝·K-Pop 스타일 <b>{SONGS.length}곡</b>을 반짝이는 건반으로 연주해요!
           </p>
         </div>
         <div className="row">
@@ -231,8 +237,36 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
         </p>
       )}
 
-      <div className="chips song-chips" role="group" aria-label="동요 고르기">
+      <div className="genre-tabs" role="tablist" aria-label="노래 장르 고르기">
+        {SONG_CATEGORIES.map((cat) => {
+          const count =
+            cat.id === "all"
+              ? SONGS.length
+              : SONGS.filter((s) => s.category === cat.id).length;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={genreFilter === cat.id}
+              className={`genre-tab${genreFilter === cat.id ? " active" : ""}`}
+              onClick={() => {
+                setGenreFilter(cat.id);
+                if (cat.id !== "all" && SONGS[songIdx].category !== cat.id) {
+                  const firstIdx = SONGS.findIndex((s) => s.category === cat.id);
+                  if (firstIdx >= 0) restartSong(firstIdx);
+                }
+              }}
+            >
+              {cat.label} <small>{count}</small>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="chips song-chips" role="group" aria-label="노래 고르기">
         {SONGS.map((s, idx) => {
+          if (genreFilter !== "all" && s.category !== genreFilter) return null;
           const clearedCount = songsCleared[s.id] ?? 0;
           return (
             <button
@@ -250,6 +284,12 @@ export const SongGame = forwardRef<SongGameHandle, SongGameProps>(function SongG
           );
         })}
       </div>
+
+      {currentSong.originNote && (
+        <p className="song-origin-note">
+          🎼 {currentSong.originNote}
+        </p>
+      )}
 
       <div className="row spread" style={{ marginTop: 12 }}>
         <div className="row">
