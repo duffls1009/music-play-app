@@ -575,7 +575,7 @@ button {
 /* ---------- mole game ---------- */
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 7px;
   margin: 10px 0 14px;
 }
@@ -2374,8 +2374,8 @@ button {
     border-radius: 22px;
   }
   .level-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
   }
   .mole-sky {
     padding: 12px 10px 0;
@@ -2995,6 +2995,111 @@ button {
 .chips.rhythm-stages .chip.tier-legend.active {
   background: linear-gradient(135deg, #d97706, #e11d48);
   border-color: #e11d48;
+}
+
+/* ---------- 30-stage page selector & mythic/infinity tiers ---------- */
+.stage-page-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0 8px;
+}
+
+.stage-page-tab {
+  border: 2px solid var(--line);
+  background: var(--surface2);
+  color: var(--sub);
+  border-radius: 14px;
+  padding: 7px 6px;
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  line-height: 1.2;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.stage-page-tab small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.stage-page-tab:active {
+  transform: scale(0.96);
+}
+
+.stage-page-tab.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.stage-page-tab.page-mythic {
+  border-color: rgba(124, 58, 237, 0.55);
+  color: #7c3aed;
+}
+
+.stage-page-tab.page-mythic.active {
+  background: linear-gradient(135deg, #4338ca, #7c3aed, #db2777);
+  border-color: #a855f7;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+}
+
+.level-btn.tier-mythic,
+.chips.shoot-stages .chip.tier-mythic,
+.chips.rhythm-stages .chip.tier-mythic {
+  border-color: rgba(14, 165, 233, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.32);
+}
+
+.level-btn.tier-mythic.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(139, 92, 246, 0.25));
+  border-color: #0ea5e9;
+}
+
+.chips.shoot-stages .chip.tier-mythic.active,
+.chips.rhythm-stages .chip.tier-mythic.active {
+  background: linear-gradient(135deg, #0284c7, #7c3aed);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.level-btn.tier-infinity,
+.chips.shoot-stages .chip.tier-infinity,
+.chips.rhythm-stages .chip.tier-infinity {
+  border-color: rgba(245, 158, 11, 0.9);
+  box-shadow: 0 0 10px rgba(219, 39, 119, 0.24), inset 0 0 0 1px rgba(219, 39, 119, 0.4);
+}
+
+.level-btn.tier-infinity.active {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.22), rgba(245, 158, 11, 0.25), rgba(124, 58, 237, 0.26));
+  border-color: #f59e0b;
+}
+
+.chips.shoot-stages .chip.tier-infinity.active,
+.chips.rhythm-stages .chip.tier-infinity.active {
+  background: linear-gradient(135deg, #e11d48, #f59e0b, #7c3aed);
+  border-color: #fbbf24;
+  color: #fff;
+}
+
+@media (max-width: 620px) {
+  .stage-page-tabs {
+    gap: 5px;
+  }
+  .stage-page-tab {
+    font-size: 11px;
+    padding: 6px 3px;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .stage-page-tab small {
+    font-size: 10px;
+  }
 }
 
 .blind-pill {

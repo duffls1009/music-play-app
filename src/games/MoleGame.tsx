@@ -3,7 +3,7 @@ import { bgmPlayer } from "../audio/bgmPlayer";
 import { soundEngine } from "../audio/soundEngine";
 import { StaffCard } from "../components/MusicNotation";
 import { makeStaffNoteKey } from "../data/learningMeta";
-import { MOLE_LEVELS } from "../data/musicTheory";
+import { MOLE_LEVELS, NOTE_EN_NAMES, NOTE_NAMES } from "../data/musicTheory";
 import type { MasteryEntry, StaffNote } from "../types/music";
 
 interface MoleGameProps {
@@ -58,6 +58,9 @@ export function MoleGame({
   const startLevel =
     initialLevel && initialLevel >= 1 && initialLevel <= MOLE_LEVELS.length ? initialLevel : 1;
   const [levelNum, setLevelNum] = useState(startLevel);
+  const [stagePage, setStagePage] = useState<0 | 1 | 2>(
+    () => Math.floor((startLevel - 1) / 10) as 0 | 1 | 2
+  );
   const [running, setRunning] = useState(false);
   const [score, setScore] = useState(0);
   const [caught, setCaught] = useState(0);
@@ -178,6 +181,14 @@ export function MoleGame({
       }
       const labels = [targetLabel];
       const others = distinctNames.filter((n) => n !== targetLabel);
+      if (note.accidental) {
+        const naturalSibling =
+          lv.labelMode === "en" ? NOTE_EN_NAMES[note.step] : NOTE_NAMES[note.step];
+        const natIdx = others.indexOf(naturalSibling);
+        if (natIdx >= 0 && labels.length < Math.min(lv.moles, distinctNames.length)) {
+          labels.push(others.splice(natIdx, 1)[0]);
+        }
+      }
       while (labels.length < Math.min(lv.moles, distinctNames.length) && others.length > 0) {
         const pickIdx = Math.floor(Math.random() * others.length);
         labels.push(others.splice(pickIdx, 1)[0]);
@@ -191,6 +202,17 @@ export function MoleGame({
       });
       setHoles(initial);
 
+      const baseShowMs =
+        lv.minShowMs && lv.goal > 1
+          ? Math.round(
+              lv.showMs -
+                (lv.showMs - lv.minShowMs) * Math.min(1, caughtRef.current / (lv.goal - 1))
+            )
+          : lv.showMs;
+      const practice = practiceRef.current;
+      const showMs = practice ? Math.max(baseShowMs * 2.2, baseShowMs + 2600) : baseShowMs;
+      const staggerMs = showMs < 1350 ? 28 : 55;
+
       labels.forEach((name, idx) => {
         const spot = spots[idx];
         schedule(() => {
@@ -198,7 +220,7 @@ export function MoleGame({
           setHoles((prev) =>
             prev.map((h, i) => (i === spot && h.name === name ? { ...h, up: true } : h))
           );
-        }, 65 * idx);
+        }, staggerMs * idx);
       });
 
       setMsg(
@@ -206,9 +228,6 @@ export function MoleGame({
           ? "악보를 보고 같은 영문 음이름(C~B) 두더지를 잡아요!"
           : "악보를 보고 같은 계이름 두더지를 잡아요!"
       );
-
-      const practice = practiceRef.current;
-      const showMs = practice ? Math.max(lv.showMs * 2.2, lv.showMs + 2600) : lv.showMs;
 
       schedule(() => {
         if (!runningRef.current || lockedRef.current) return;
@@ -235,6 +254,7 @@ export function MoleGame({
       stopGame();
       levelRef.current = n;
       setLevelNum(n);
+      setStagePage(Math.floor((n - 1) / 10) as 0 | 1 | 2);
       scoreRef.current = 0;
       caughtRef.current = 0;
       comboRef.current = 0;
@@ -312,7 +332,7 @@ export function MoleGame({
           setMsg(`레벨 ${lv.level} 성공! 별 3개를 받았어요 ★`);
         } else {
           setShowNextBtn(false);
-          setMsg("레벨 20 그랜드 마스터 정복! 👑★★★");
+          setMsg("레벨 30 신화 그랜드 마스터 정복! 🌌👑★★★");
         }
         schedule(() => setHoles(EMPTY_HOLES), 900);
       } else {
@@ -361,7 +381,7 @@ export function MoleGame({
         <div>
           <h2>두더지 계이름 잡기</h2>
           <p className="lead" style={{ margin: 0 }}>
-            높은음·낮은음·덧줄·♯/♭ 임시표·영문 음이름(C~B)까지 도전하는 <b>20단계</b>!
+            높은음·낮은음·극한 덧줄·10종 ♯/♭ 임시표·영문 음이름(C~B)까지 도전하는 <b>30단계</b>!
           </p>
         </div>
         <div className="row">
@@ -399,8 +419,36 @@ export function MoleGame({
         </p>
       )}
 
+      <div className="stage-page-tabs" role="tablist" aria-label="레벨 구간 고르기">
+        {[
+          { page: 0 as const, label: "1~10 기초·낮은음", mythic: false },
+          { page: 1 as const, label: "11~20 임시표·마스터", mythic: false },
+          { page: 2 as const, label: "21~30 🌌 신화·극한", mythic: true }
+        ].map((p) => {
+          const clearedCnt = MOLE_LEVELS.slice(p.page * 10, p.page * 10 + 10).filter(
+            (item) => Boolean(clearedMap[item.level])
+          ).length;
+          return (
+            <button
+              key={p.page}
+              type="button"
+              role="tab"
+              aria-selected={stagePage === p.page}
+              className={`stage-page-tab${p.mythic ? " page-mythic" : ""}${stagePage === p.page ? " active" : ""}`}
+              onClick={() => {
+                soundEngine.ensureAudio();
+                setStagePage(p.page);
+              }}
+            >
+              <span>{p.label}</span>
+              <small>({clearedCnt}/10)</small>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="level-grid" role="group" aria-label="레벨 고르기">
-        {MOLE_LEVELS.map((item) => {
+        {MOLE_LEVELS.slice(stagePage * 10, stagePage * 10 + 10).map((item) => {
           const cleared = Boolean(clearedMap[item.level]);
           return (
             <button

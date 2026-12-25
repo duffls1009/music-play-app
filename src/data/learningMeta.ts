@@ -36,7 +36,8 @@ export const MUSICAL_RANKS: RankDef[] = [
   { level: 3, minStars: 25, emoji: "🐱", title: "계이름 고양이", message: "악보 읽기가 점점 빨라지고 있어요!" },
   { level: 4, minStars: 50, emoji: "🐶", title: "멜로디 강아지", message: "동요도 뚝딱, 청음도 척척!" },
   { level: 5, minStars: 90, emoji: "🦊", title: "박자 여우", message: "16분음표와 쉼표까지 자유자재!" },
-  { level: 6, minStars: 150, emoji: "🐉", title: "피아노 마에스트로", message: "모두가 부러워하는 음악 천재!" }
+  { level: 6, minStars: 150, emoji: "🐉", title: "피아노 마에스트로", message: "모두가 부러워하는 음악 천재!" },
+  { level: 7, minStars: 240, emoji: "🌌", title: "음악 유니버스 마스터", message: "30단계 신화까지 도전하는 살아있는 전설!" }
 ];
 
 export function getRankInfo(stars: number): {
@@ -132,10 +133,12 @@ export const MUSIC_BADGES: BadgeDef[] = [
   { id: "mole_all", emoji: "🐹", title: "계이름 대박사", desc: "두더지 초·중급 12단계를 모두 정복!" },
   { id: "accidental_pro", emoji: "♯", title: "임시표 탐정", desc: "두더지 올림·내림표(14~16단계) 성공" },
   { id: "mole_20", emoji: "👑", title: "20단계 그랜드 마스터", desc: "두더지 20단계 초고속 정복!" },
+  { id: "mole_30", emoji: "🌌", title: "30단계 두더지 신화", desc: "두더지 30단계 초월 그랜드마스터 정복!" },
   { id: "challenge_pro", emoji: "⚡", title: "음악 이론 고수", desc: "음악 챌린지 8점 이상 달성" },
   { id: "rest_guardian", emoji: "🤫", title: "쉼표 수호자", desc: "음표 슈팅 4단계 쉼표 우주전 성공" },
   { id: "shoot_all", emoji: "🚀", title: "우주 정복자", desc: "음표·쉼표 슈팅 10단계를 모두 성공!" },
   { id: "shoot_20", emoji: "💥", title: "슈팅 갓모드 정복", desc: "음표·쉼표 슈팅 20단계(테트리스 갓모드) 성공!" },
+  { id: "shoot_30", emoji: "☄️", title: "30단계 우주 신화", desc: "음표·쉼표 슈팅 30단계(무한신화) 정복!" },
   { id: "ear_sharp", emoji: "👂", title: "황금 귀 요정", desc: "단음 청음 한 판에서 8점 이상 달성" },
   { id: "ear_chord", emoji: "🎶", title: "화음 탐정", desc: "4성부 화음(7화음) 한 판에서 8점 이상!" },
   { id: "song_3", emoji: "🎹", title: "꼬마 피아니스트", desc: "노래 3곡 이상 끝까지 연주!" },
@@ -144,6 +147,7 @@ export const MUSIC_BADGES: BadgeDef[] = [
   { id: "rhythm_16th", emoji: "⚡", title: "16분음표 번개손", desc: "리듬 트레이닝 3단계 완주!" },
   { id: "rhythm_all", emoji: "🎼", title: "박자 그랜드마스터", desc: "리듬 따라 치기 10단계를 모두 완주!" },
   { id: "rhythm_20", emoji: "🔥", title: "리듬 갓모드 정복", desc: "리듬 따라 치기 20단계(184 BPM) 완주!" },
+  { id: "rhythm_30", emoji: "⚡", title: "30단계 리듬 신화", desc: "리듬 따라 치기 30단계(220 BPM) 완주!" },
   { id: "rhythm_pro", emoji: "🥁", title: "정박자 마스터", desc: "리듬 따라 치기 정확도 90% 이상" },
   { id: "streak_3", emoji: "🔥", title: "3일 연속 연습왕", desc: "3일 연속으로 음악 놀이를 했어요" },
   { id: "star_50", emoji: "🏆", title: "별 50개 수집가", desc: "모은 별이 50개를 넘었어요" }
@@ -163,6 +167,7 @@ export function evaluateBadges(progress: AppProgress): string[] {
   }
   if ([14, 15, 16].some((lv) => Boolean(mole[lv]))) earned.add("accidental_pro");
   if (mole[20]) earned.add("mole_20");
+  if (mole[30]) earned.add("mole_30");
 
   const cb = progress.challengeBest;
   if (cb && Math.max(cb.interval, cb.chord, cb.keysig, cb.symbols) >= 8) {
@@ -174,6 +179,7 @@ export function evaluateBadges(progress: AppProgress): string[] {
     earned.add("shoot_all");
   }
   if (progress.shootCleared[20]) earned.add("shoot_20");
+  if (progress.shootCleared[30]) earned.add("shoot_30");
 
   const maxEar = Math.max(progress.earBest["5"] ?? 0, progress.earBest["7"] ?? 0, progress.earBest["8"] ?? 0);
   if (maxEar >= 8) earned.add("ear_sharp");
@@ -198,6 +204,7 @@ export function evaluateBadges(progress: AppProgress): string[] {
     earned.add("rhythm_all");
   }
   if (rStages[20]) earned.add("rhythm_20");
+  if (rStages[30]) earned.add("rhythm_30");
   const maxAcc = Object.values(rStages).reduce((acc, s) => Math.max(acc, s.bestAccuracy), 0);
   if (maxAcc >= 90) earned.add("rhythm_pro");
 

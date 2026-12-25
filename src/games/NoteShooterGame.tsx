@@ -123,6 +123,9 @@ export function NoteShooterGame({
     initialStage && initialStage >= 1 && initialStage <= SHOOT_STAGES.length ? initialStage : 1;
   const startStageDef = SHOOT_STAGES[startStage - 1];
   const [stageNum, setStageNum] = useState(startStage);
+  const [stagePage, setStagePage] = useState<0 | 1 | 2>(
+    () => Math.floor((startStage - 1) / 10) as 0 | 1 | 2
+  );
   const [ammo, setAmmo] = useState<NoteSymbolId>(startStageDef.pool[0]);
   const [labelMode, setLabelMode] = useState<ShootLabelMode>("name");
   const [hud, setHud] = useState({
@@ -227,7 +230,7 @@ export function NoteShooterGame({
         x: s.shipX + shot.dx,
         y,
         vx: shot.vx,
-        vy: -560
+        vy: s.stage >= 21 ? -700 : -560
       });
     }
     soundEngine.playPew();
@@ -239,7 +242,7 @@ export function NoteShooterGame({
     if (!st.pool.includes(id)) return;
     const changed = s.ammo !== id;
     s.ammo = id;
-    s.ammoCooldownUntil = performance.now() + 340;
+    s.ammoCooldownUntil = performance.now() + (s.stage >= 21 ? 200 : 340);
     setAmmo(id);
     if (announce && changed) {
       soundEngine.ensureAudio();
@@ -305,6 +308,7 @@ export function NoteShooterGame({
       s.running = false;
       s.stage = n;
       setStageNum(n);
+      setStagePage(Math.floor((n - 1) / 10) as 0 | 1 | 2);
       resetRun(keepScore);
       const st = SHOOT_STAGES[n - 1];
       if (!st.pool.includes(s.ammo)) {
@@ -516,8 +520,17 @@ export function NoteShooterGame({
       s.spawnCount++;
 
       const big = s.stage >= 2 && s.spawnCount % (st.bossEvery ?? 7) === 0;
-      const maxQuizW = quiz && quiz.length >= 3 ? 156 : quiz ? 132 : 104;
-      const ew = Math.min(maxQuizW, laneW - (quiz && quiz.length >= 3 ? 6 : 10)) * (big ? 1.12 : 1);
+      const maxQuizW =
+        quiz && quiz.length >= 4
+          ? 148
+          : quiz && quiz.length >= 3
+            ? 156
+            : quiz
+              ? 132
+              : 104;
+      const ew =
+        Math.min(maxQuizW, laneW - (quiz && quiz.length >= 3 ? 6 : 10)) * (big ? 1.12 : 1);
+      const accelMul = st.speedAccel && !practiceRef.current ? 1 + s.hits * st.speedAccel : 1;
       s.enemies.push({
         type: typeId,
         quiz,
@@ -528,8 +541,12 @@ export function NoteShooterGame({
         dx: 0,
         y: -52,
         w: ew,
-        h: ew * 1.02,
-        speed: (st.speed + Math.random() * 18) * (big ? 0.82 : 1) * (practiceRef.current ? 0.42 : 1),
+        h: quiz && quiz.length >= 4 ? ew * 1.08 : ew * 1.02,
+        speed:
+          (st.speed + Math.random() * 18) *
+          accelMul *
+          (big ? 0.82 : 1) *
+          (practiceRef.current ? 0.42 : 1),
         phase: Math.random() * Math.PI * 2,
         shakeUntil: 0,
         flashUntil: 0
@@ -558,12 +575,12 @@ export function NoteShooterGame({
         } else {
           setOverlay({
             visible: true,
-            title: "20단계 테트리스 갓모드 정복! 👑★★★",
-            text: `${s.score}점 · 최고 ${s.best}콤보. 전설의 음표·쉼표·박자 암산 마스터가 됐어요!`,
+            title: "30단계 우주 신화 정복! 🌌👑★★★",
+            text: `${s.score}점 · 최고 ${s.best}콤보. 전설을 넘어선 4항 암산·HP4 보스·270 광속 신화가 됐어요!`,
             btnText: "↻ 1단계부터 다시 하기",
             action: "restart1"
           });
-          setMsg("온음표부터 3항 암산·220 스피드 갓모드까지 모두 정복했어요!");
+          setMsg("온음표부터 4항 암산·270 광속 가속 우주 신화까지 모두 정복했어요!");
         }
       } else {
         const st = SHOOT_STAGES[s.stage - 1];
@@ -696,7 +713,7 @@ export function NoteShooterGame({
           if (s.fireIn <= 0) {
             if (fMode === "auto") {
               fireBullets();
-              s.fireIn = 370;
+              s.fireIn = s.stage >= 21 ? 285 : 370;
             } else {
               // Smart fire: only fire when horizontally lined up with a matching enemy
               const ammoBeats = getSymbolMeta(s.ammo).beats;
@@ -709,7 +726,7 @@ export function NoteShooterGame({
               );
               if (alignedMatching) {
                 fireBullets();
-                s.fireIn = 340;
+                s.fireIn = s.stage >= 21 ? 260 : 340;
               } else {
                 s.fireIn = 60;
               }
@@ -898,7 +915,26 @@ export function NoteShooterGame({
         ctx.restore();
 
         const ns = Math.max(0.8, e.w / 100);
-        if (e.quiz && e.quiz.length >= 3) {
+        if (e.quiz && e.quiz.length >= 4) {
+          // 4항 박자 계산 문제: 2×2 격자로 4개 기호와 + 표시
+          const qs = Math.min(0.46, ns * 0.44);
+          const shiftUp = effectiveLabelMode === "hidden" ? 0 : -10;
+          const rowGap = e.h * 0.21;
+          const colGap = e.w * 0.24;
+          const topY = y + shiftUp - rowGap;
+          const botY = y + shiftUp + rowGap;
+          drawSymbolCanvas(ctx, x - colGap, topY, e.quiz[0], qs, getSymbolMeta(e.quiz[0]).color, true);
+          drawSymbolCanvas(ctx, x + colGap, topY, e.quiz[1], qs, getSymbolMeta(e.quiz[1]).color, true);
+          drawSymbolCanvas(ctx, x - colGap, botY, e.quiz[2], qs, getSymbolMeta(e.quiz[2]).color, true);
+          drawSymbolCanvas(ctx, x + colGap, botY, e.quiz[3], qs, getSymbolMeta(e.quiz[3]).color, true);
+          ctx.font = '700 14px "Jua", "Noto Sans KR", sans-serif';
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("+", x, topY);
+          ctx.fillText("+", x, botY);
+          ctx.fillText("+", x, y + shiftUp);
+        } else if (e.quiz && e.quiz.length >= 3) {
           // 3항 박자 계산 문제: 세 기호를 나란히 그리고 사이에 + 두 개 표시
           const qs = Math.min(0.56, ns * 0.52);
           const qy = effectiveLabelMode === "hidden" ? y : y - 6;
@@ -1166,7 +1202,7 @@ export function NoteShooterGame({
         <div>
           <h2>음표·쉼표 슈팅</h2>
           <p className="lead" style={{ margin: 0 }}>
-            음표·쉼표·박자 암산부터 테트리스 갓모드까지 도전하는 <b>20단계</b>!
+            음표·쉼표·4항 박자 암산부터 무한 신화까지 도전하는 <b>30단계</b>!
           </p>
         </div>
         <div className="row">
@@ -1207,8 +1243,36 @@ export function NoteShooterGame({
         </p>
       )}
 
+      <div className="stage-page-tabs" role="tablist" aria-label="슈팅 단계 구간 고르기">
+        {[
+          { page: 0 as const, label: "1~10 기초·응용", mythic: false },
+          { page: 1 as const, label: "11~20 테트리스", mythic: false },
+          { page: 2 as const, label: "21~30 🌌 신화·무한", mythic: true }
+        ].map((p) => {
+          const clearedCnt = SHOOT_STAGES.slice(p.page * 10, p.page * 10 + 10).filter((st) =>
+            Boolean(clearedMap[st.stage])
+          ).length;
+          return (
+            <button
+              key={p.page}
+              type="button"
+              role="tab"
+              aria-selected={stagePage === p.page}
+              className={`stage-page-tab${p.mythic ? " page-mythic" : ""}${stagePage === p.page ? " active" : ""}`}
+              onClick={() => {
+                soundEngine.ensureAudio();
+                setStagePage(p.page);
+              }}
+            >
+              <span>{p.label}</span>
+              <small>({clearedCnt}/10)</small>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="chips shoot-stages" role="group" aria-label="단계 고르기">
-        {SHOOT_STAGES.map((st) => {
+        {SHOOT_STAGES.slice(stagePage * 10, stagePage * 10 + 10).map((st) => {
           const cleared = Boolean(clearedMap[st.stage]);
           return (
             <button
@@ -1339,7 +1403,7 @@ export function NoteShooterGame({
               <div className="big-note" aria-hidden="true">
                 {currentStage.quizPairs
                   ? "＋"
-                  : currentStage.stage === 4 || currentStage.stage === 9
+                  : currentStage.stage === 4 || currentStage.stage === 9 || currentStage.stage === 22
                     ? "𝄽"
                     : "♩"}
               </div>

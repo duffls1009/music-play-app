@@ -67,8 +67,10 @@ export interface MoleLevel {
   pool: StaffNote[];
   moles: number;
   showMs: number;
+  /** 진행도에 따라 점점 빨라질 때의 최저 표시 시간(ms). */
+  minShowMs?: number;
   goal: number;
-  tier?: "treble" | "ledger" | "bass" | "accidental" | "english" | "master";
+  tier?: "treble" | "ledger" | "bass" | "accidental" | "english" | "master" | "mythic" | "infinity";
   labelMode?: "ko" | "en";
 }
 
@@ -94,7 +96,7 @@ export interface ShootStage {
   chip: string;
   sub: string;
   desc: string;
-  tier?: "basic" | "advanced" | "tetris" | "legend";
+  tier?: "basic" | "advanced" | "tetris" | "legend" | "mythic" | "infinity";
   /** 블라인드 단계: 연습 모드가 아닐 때 기호 이름/박자 라벨을 강제로 숨겨요. */
   forceHiddenLabel?: boolean;
   /** 좌우 흔들림 배율 (기본 1). */
@@ -103,6 +105,8 @@ export interface ShootStage {
   bossEvery?: number;
   /** 보스 체력 (기본 2). */
   bossHp?: number;
+  /** 격파 수(hits)당 적 낙하 속도 가속 비율 (예: 0.012). */
+  speedAccel?: number;
   /**
    * 박자 계산(총 박 수) 문제로 내려올 두 기호 또는 세 기호 조합.
    * 이 값이 있으면 화면에는 기호들이 함께 그려지고,

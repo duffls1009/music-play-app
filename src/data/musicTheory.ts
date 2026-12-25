@@ -114,6 +114,53 @@ const BASS_ACC_EXTRAS: StaffNote[] = [
   mkNote(6, 3, "bass", "flat"), // Bb3
   mkNote(2, 3, "bass", "flat") // Eb3
 ];
+// 21–30단계 신화·무한 코스용 전체 임시표 (StaffCard 안전 범위 내: treble 25~42, bass 14~30)
+const TREBLE_ALL_SHARPS: StaffNote[] = [
+  mkNote(0, 4, "treble", "sharp"), // C#4
+  mkNote(1, 4, "treble", "sharp"), // D#4
+  mkNote(3, 4, "treble", "sharp"), // F#4
+  mkNote(4, 4, "treble", "sharp"), // G#4
+  mkNote(5, 4, "treble", "sharp"), // A#4
+  mkNote(0, 5, "treble", "sharp"), // C#5
+  mkNote(1, 5, "treble", "sharp"), // D#5
+  mkNote(3, 5, "treble", "sharp") // F#5
+];
+const TREBLE_ALL_FLATS: StaffNote[] = [
+  mkNote(6, 3, "treble", "flat"), // Bb3
+  mkNote(1, 4, "treble", "flat"), // Db4
+  mkNote(2, 4, "treble", "flat"), // Eb4
+  mkNote(4, 4, "treble", "flat"), // Gb4
+  mkNote(5, 4, "treble", "flat"), // Ab4
+  mkNote(6, 4, "treble", "flat"), // Bb4
+  mkNote(1, 5, "treble", "flat"), // Db5
+  mkNote(2, 5, "treble", "flat") // Eb5
+];
+const BASS_ALL_SHARPS: StaffNote[] = [
+  mkNote(3, 2, "bass", "sharp"), // F#2
+  mkNote(0, 3, "bass", "sharp"), // C#3
+  mkNote(1, 3, "bass", "sharp"), // D#3
+  mkNote(3, 3, "bass", "sharp"), // F#3
+  mkNote(4, 3, "bass", "sharp"), // G#3
+  mkNote(5, 3, "bass", "sharp"), // A#3
+  mkNote(0, 4, "bass", "sharp") // C#4
+];
+const BASS_ALL_FLATS: StaffNote[] = [
+  mkNote(6, 2, "bass", "flat"), // Bb2
+  mkNote(1, 3, "bass", "flat"), // Db3
+  mkNote(2, 3, "bass", "flat"), // Eb3
+  mkNote(4, 3, "bass", "flat"), // Gb3
+  mkNote(5, 3, "bass", "flat"), // Ab3
+  mkNote(6, 3, "bass", "flat"), // Bb3
+  mkNote(2, 4, "bass", "flat") // Eb4
+];
+const MOLE_FULL_CHROMATIC_POOL: StaffNote[] = [
+  ...noteRange("treble", 4, 3, 18),
+  ...TREBLE_ALL_SHARPS,
+  ...TREBLE_ALL_FLATS,
+  ...noteRange("bass", 0, 2, 17),
+  ...BASS_ALL_SHARPS,
+  ...BASS_ALL_FLATS
+];
 
 export const MOLE_LEVELS: MoleLevel[] = [
   // Lv 1–5: 높은음 기초
@@ -218,6 +265,132 @@ export const MOLE_LEVELS: MoleLevel[] = [
     moles: 8,
     showMs: 1320,
     goal: 16
+  },
+  // Lv 21–30: 신화·무한 초월 코스
+  {
+    level: 21,
+    badge: "초덧줄",
+    tier: "mythic",
+    desc: "높은음 극한 덧줄 (솔3 ~ 높은 도6)",
+    pool: noteRange("treble", 4, 3, 18),
+    moles: 7,
+    showMs: 1500,
+    goal: 15
+  },
+  {
+    level: 22,
+    badge: "낮은초덧",
+    tier: "mythic",
+    desc: "낮은음 극한 덧줄 (낮은 도2 ~ 가온 미4)",
+    pool: noteRange("bass", 0, 2, 17),
+    moles: 7,
+    showMs: 1480,
+    goal: 15
+  },
+  {
+    level: 23,
+    badge: "영문덧줄",
+    tier: "mythic",
+    labelMode: "en",
+    desc: "높은음+낮은음 덧줄 영문 (C ~ B)",
+    pool: [...noteRange("treble", 4, 3, 18), ...noteRange("bass", 0, 2, 17)],
+    moles: 7,
+    showMs: 1520,
+    goal: 16
+  },
+  {
+    level: 24,
+    badge: "전♯임시",
+    tier: "mythic",
+    desc: "높은음+낮은음 5개 올림표(♯) 완전정복",
+    pool: [
+      ...noteRange("treble", 0, 4, 10),
+      ...TREBLE_ALL_SHARPS,
+      ...noteRange("bass", 0, 3, 8),
+      ...BASS_ALL_SHARPS
+    ],
+    moles: 8,
+    showMs: 1480,
+    goal: 16
+  },
+  {
+    level: 25,
+    badge: "전♭임시",
+    tier: "mythic",
+    desc: "높은음+낮은음 5개 내림표(♭) 완전정복",
+    pool: [
+      ...noteRange("treble", 0, 4, 10),
+      ...TREBLE_ALL_FLATS,
+      ...noteRange("bass", 0, 3, 8),
+      ...BASS_ALL_FLATS
+    ],
+    moles: 8,
+    showMs: 1460,
+    goal: 16
+  },
+  {
+    level: 26,
+    badge: "영문♯·♭",
+    tier: "mythic",
+    labelMode: "en",
+    desc: "영문 음이름 + 올림/내림표 (C♯·B♭ 등)",
+    pool: [
+      ...noteRange("treble", 0, 4, 10),
+      ...TREBLE_ALL_SHARPS,
+      ...TREBLE_ALL_FLATS,
+      ...noteRange("bass", 0, 3, 8),
+      ...BASS_ALL_SHARPS,
+      ...BASS_ALL_FLATS
+    ],
+    moles: 9,
+    showMs: 1450,
+    minShowMs: 1180,
+    goal: 17
+  },
+  {
+    level: 27,
+    badge: "대보표폭풍",
+    tier: "mythic",
+    desc: "높은음+낮은음 전체 덧줄+임시표 9구멍",
+    pool: MOLE_FULL_CHROMATIC_POOL,
+    moles: 9,
+    showMs: 1360,
+    minShowMs: 1120,
+    goal: 18
+  },
+  {
+    level: 28,
+    badge: "광속한글",
+    tier: "infinity",
+    desc: "🔥 가속 광속! 전범위+덧줄+♯/♭ 19마리",
+    pool: MOLE_FULL_CHROMATIC_POOL,
+    moles: 9,
+    showMs: 1300,
+    minShowMs: 1080,
+    goal: 19
+  },
+  {
+    level: 29,
+    badge: "광속영문",
+    tier: "infinity",
+    labelMode: "en",
+    desc: "🔥 가속 영문 광속! 전범위+덧줄+♯/♭ 20마리",
+    pool: MOLE_FULL_CHROMATIC_POOL,
+    moles: 9,
+    showMs: 1280,
+    minShowMs: 1060,
+    goal: 20
+  },
+  {
+    level: 30,
+    badge: "🌌신화30",
+    tier: "infinity",
+    desc: "🌌 30단계 초월 신화! 전범위+극한덧줄+10임시표 광속 가속",
+    pool: MOLE_FULL_CHROMATIC_POOL,
+    moles: 9,
+    showMs: 1240,
+    minShowMs: 1040,
+    goal: 22
   }
 ];
 
@@ -390,6 +563,30 @@ export function formatBeatAmount(beats: number): string {
   if (beats === 3.5) return "3½박";
   return `${beats}박`;
 }
+
+// 21–30단계 4항 박자 암산 문제 (모든 합계가 pool [4, 3, 2, 1.5, 1, 0.5] 안에 존재)
+const QUIZ_4_NOTES: NoteSymbolId[][] = [
+  ["sixteenth", "sixteenth", "sixteenth", "sixteenth"], // 1
+  ["sixteenth", "sixteenth", "eighth", "eighth"], // 1.5
+  ["sixteenth", "sixteenth", "eighth", "quarter"], // 2
+  ["eighth", "eighth", "eighth", "eighth"], // 2
+  ["eighth", "eighth", "quarter", "quarter"], // 3
+  ["eighth", "eighth", "quarter", "half"], // 4
+  ["quarter", "quarter", "quarter", "quarter"], // 4
+  ["dottedQuarter", "eighth", "eighth", "eighth"], // 3
+  ["dottedQuarter", "eighth", "quarter", "quarter"] // 4
+];
+
+const QUIZ_4_MIXED: NoteSymbolId[][] = [
+  ["sixteenth", "sixteenth", "sixteenthRest", "sixteenthRest"], // 1
+  ["sixteenth", "sixteenth", "eighthRest", "eighth"], // 1.5
+  ["sixteenthRest", "sixteenthRest", "eighth", "quarter"], // 2
+  ["eighthRest", "eighth", "eighthRest", "eighth"], // 2
+  ["eighthRest", "eighth", "quarterRest", "quarter"], // 3
+  ["quarterRest", "quarter", "quarterRest", "quarter"], // 4
+  ["halfRest", "quarter", "eighthRest", "eighth"], // 4
+  ["dottedQuarter", "eighthRest", "quarterRest", "quarter"] // 4
+];
 
 export const SHOOT_STAGES: ShootStage[] = [
   {
@@ -698,5 +895,167 @@ export const SHOOT_STAGES: ShootStage[] = [
       ["sixteenth", "sixteenth", "quarterRest"]
     ],
     quizRate: 0.65
+  },
+  // 21–30단계: 신화·무한 초월 우주전
+  {
+    stage: 21,
+    tier: "mythic",
+    swayScale: 2.2,
+    bossEvery: 4,
+    bossHp: 3,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth", "sixteenth"],
+    goal: 22,
+    speed: 224,
+    spawnMs: 660,
+    chip: "21단계",
+    sub: "신화 전초전",
+    desc: "🌌 신화 구간 진입! 7종 음표가 거세게 흔들리며 22마리 쏟아져요!"
+  },
+  {
+    stage: 22,
+    tier: "mythic",
+    forceHiddenLabel: true,
+    swayScale: 2.3,
+    bossEvery: 4,
+    bossHp: 3,
+    pool: ["wholeRest", "halfRest", "quarterRest", "eighthRest", "sixteenthRest", "eighth", "sixteenth"],
+    goal: 22,
+    speed: 230,
+    spawnMs: 650,
+    chip: "22단계",
+    sub: "쉼표 극한",
+    desc: "🙈 노라벨 쉼표 5종 + 8·16분음표 극한 구분전! 22개 도전!"
+  },
+  {
+    stage: 23,
+    tier: "mythic",
+    swayScale: 1.9,
+    bossEvery: 4,
+    bossHp: 3,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 22,
+    speed: 205,
+    spawnMs: 820,
+    chip: "23단계",
+    sub: "4항 암산",
+    desc: "기호 4개를 한꺼번에 더하는 2×2 초고속 암산 우주전! 총 박 수를 찾아요!",
+    quizPairs: QUIZ_4_NOTES,
+    quizRate: 0.9
+  },
+  {
+    stage: 24,
+    tier: "mythic",
+    forceHiddenLabel: true,
+    swayScale: 2.5,
+    bossEvery: 4,
+    bossHp: 3,
+    speedAccel: 0.012,
+    pool: ["whole", "dottedHalf", "dottedQuarter", "quarter", "eighth", "sixteenth", "triplet", "tie"],
+    goal: 24,
+    speed: 234,
+    spawnMs: 620,
+    chip: "24단계",
+    sub: "노라벨 폭주",
+    desc: "🙈 맞힐수록 점점 빨라지는 가속 폭주! 8종 음표 24개 생존전!"
+  },
+  {
+    stage: 25,
+    tier: "mythic",
+    swayScale: 2.1,
+    bossEvery: 4,
+    bossHp: 3,
+    speedAccel: 0.01,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 24,
+    speed: 215,
+    spawnMs: 780,
+    chip: "25단계",
+    sub: "쉼표4항암산",
+    desc: "음표와 쉼표가 섞인 4항 박자 암산 가속전! 끝까지 침착하게!",
+    quizPairs: QUIZ_4_MIXED,
+    quizRate: 0.92
+  },
+  {
+    stage: 26,
+    tier: "mythic",
+    forceHiddenLabel: true,
+    swayScale: 2.9,
+    bossEvery: 3,
+    bossHp: 3,
+    speedAccel: 0.014,
+    pool: ["dottedQuarter", "quarter", "eighth", "sixteenth", "eighthRest", "sixteenthRest", "triplet"],
+    goal: 25,
+    speed: 244,
+    spawnMs: 590,
+    chip: "26단계",
+    sub: "하이퍼 지그",
+    desc: "🙈 극한의 좌우 지그재그(2.9배) + 노라벨 + 가속 25개 격파!"
+  },
+  {
+    stage: 27,
+    tier: "mythic",
+    swayScale: 2.6,
+    bossEvery: 3,
+    bossHp: 4,
+    speedAccel: 0.014,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth", "sixteenth", "sixteenthRest"],
+    goal: 26,
+    speed: 248,
+    spawnMs: 580,
+    chip: "27단계",
+    sub: "HP4 거대보스",
+    desc: "💥 체력 4 거대 보스가 3마리마다 등장! 8종 혼합 26개 격파!"
+  },
+  {
+    stage: 28,
+    tier: "infinity",
+    forceHiddenLabel: true,
+    swayScale: 2.5,
+    bossEvery: 3,
+    bossHp: 4,
+    speedAccel: 0.014,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 26,
+    speed: 232,
+    spawnMs: 700,
+    chip: "28단계",
+    sub: "암흑4항암산",
+    desc: "🔥 노라벨 + HP4 보스 + 가속 4항 음표·쉼표 암산 26개!",
+    quizPairs: [...QUIZ_4_NOTES, ...QUIZ_4_MIXED],
+    quizRate: 0.85
+  },
+  {
+    stage: 29,
+    tier: "infinity",
+    forceHiddenLabel: true,
+    swayScale: 3.0,
+    bossEvery: 3,
+    bossHp: 4,
+    speedAccel: 0.016,
+    pool: ["dottedHalf", "dottedQuarter", "triplet", "tie", "sixteenth", "quarterRest", "eighthRest", "sixteenthRest"],
+    goal: 28,
+    speed: 262,
+    spawnMs: 540,
+    chip: "29단계",
+    sub: "초신성 광속",
+    desc: "🔥 지그재그 3.0배 + 노라벨 + HP4 보스 + 초고속 가속 28개!"
+  },
+  {
+    stage: 30,
+    tier: "infinity",
+    forceHiddenLabel: true,
+    swayScale: 3.1,
+    bossEvery: 3,
+    bossHp: 4,
+    speedAccel: 0.018,
+    pool: ["whole", "dottedHalf", "half", "dottedQuarter", "quarter", "eighth"],
+    goal: 30,
+    speed: 270,
+    spawnMs: 520,
+    chip: "30단계",
+    sub: "🌌 무한신화",
+    desc: "🌌 최종 신화 관문! 노라벨+4항 암산+HP4 보스+270 광속 가속 30개!",
+    quizPairs: [...QUIZ_4_NOTES, ...QUIZ_4_MIXED],
+    quizRate: 0.75
   }
 ];

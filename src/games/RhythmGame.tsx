@@ -233,6 +233,9 @@ export function RhythmGame({
     initialStage && initialStage >= 1 && initialStage <= RHYTHM_STAGES.length ? initialStage : 1;
   const [subTab, setSubTab] = useState<"playalong" | "quiz">("playalong");
   const [stageNum, setStageNum] = useState(safeStart);
+  const [stagePage, setStagePage] = useState<0 | 1 | 2>(
+    () => Math.floor((safeStart - 1) / 10) as 0 | 1 | 2
+  );
   const [tempoScale, setTempoScale] = useState<0.85 | 1 | 1.15>(1);
   const [showSyllables, setShowSyllables] = useState(true);
 
@@ -389,6 +392,7 @@ export function RhythmGame({
       engRef.current.stage = num;
       const st = RHYTHM_STAGES[num - 1];
       setStageNum(num);
+      setStagePage(Math.floor((num - 1) / 10) as 0 | 1 | 2);
       setScore(0);
       setCombo(0);
       setAccuracy(100);
@@ -423,7 +427,10 @@ export function RhythmGame({
 
     setOverlay({
       visible: true,
-      title: `완주! ${finalScore}점 (${acc}%) ★`,
+      title:
+        stNum === RHYTHM_STAGES.length
+          ? `30단계 리듬 신화 완주! ${finalScore}점 (${acc}%) 🌌👑`
+          : `완주! ${finalScore}점 (${acc}%) ★`,
       sub: `최고 ${finalBest}콤보 · 별 ${stars}개를 받았어요! 다음 단계나 빠른 템포에도 도전해 보세요.`
     });
     setMsg(
@@ -755,8 +762,11 @@ export function RhythmGame({
           }
 
           // Judge automatic completions / misses
-          const missWindowBeats = 0.23 / beatSec;
           for (const ev of eng.events) {
+            const missWindowSec =
+              ev.symbol === "sixteenth" || ev.symbol === "triplet"
+                ? Math.min(0.22, beatSec * 0.64)
+                : 0.23;
             if (ev.outcome === "pending") {
               if (ev.kind === "rest") {
                 if (nowBeat > ev.startBeat + ev.beats - 0.1) {
@@ -773,7 +783,7 @@ export function RhythmGame({
                   soundEngine.playRestSuccess();
                   showJudge("쉿! 잘 쉬었어요 ★", "#86efac");
                 }
-              } else if (nowBeat > ev.startBeat + missWindowBeats) {
+              } else if (nowBeat > ev.startBeat + missWindowSec / beatSec) {
                 ev.outcome = "miss";
                 onSymbolResultRef.current?.(ev.symbol, false);
                 eng.judgedCount++;
@@ -1095,7 +1105,7 @@ export function RhythmGame({
                 startX - 2,
                 laneY + 7,
                 ev.symbol,
-                ev.symbol === "eighth" ? 0.46 : 0.5,
+                ev.symbol === "sixteenth" ? 0.42 : ev.symbol === "eighth" ? 0.46 : 0.5,
                 meta.color,
                 false
               );
@@ -1232,7 +1242,7 @@ export function RhythmGame({
           <h2>리듬 &amp; 박자 트레이닝</h2>
           <p className="lead" style={{ margin: 0 }}>
             경쾌한 비트에 맞춰 <b>16분·8분·4분·2분·온음표, 점음표·셋잇단·당김음과 쉼표</b>를
-            익히는 테트리스급 <b>20단계</b>!
+            익히는 무한 신화급 <b>30단계</b>!
           </p>
         </div>
         <div className="seg" role="group" aria-label="리듬 놀이 고르기">
@@ -1261,8 +1271,36 @@ export function RhythmGame({
 
       {subTab === "playalong" ? (
         <>
+          <div className="stage-page-tabs" role="tablist" aria-label="리듬 단계 구간 고르기">
+            {[
+              { page: 0 as const, label: "1~10 기초·응용", mythic: false },
+              { page: 1 as const, label: "11~20 테트리스", mythic: false },
+              { page: 2 as const, label: "21~30 🌌 신화·무한", mythic: true }
+            ].map((p) => {
+              const clearedCnt = RHYTHM_STAGES.slice(p.page * 10, p.page * 10 + 10).filter((st) =>
+                Boolean(stageClears[st.stage])
+              ).length;
+              return (
+                <button
+                  key={p.page}
+                  type="button"
+                  role="tab"
+                  aria-selected={stagePage === p.page}
+                  className={`stage-page-tab${p.mythic ? " page-mythic" : ""}${stagePage === p.page ? " active" : ""}`}
+                  onClick={() => {
+                    soundEngine.ensureAudio();
+                    setStagePage(p.page);
+                  }}
+                >
+                  <span>{p.label}</span>
+                  <small>({clearedCnt}/10)</small>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="chips rhythm-stages" role="group" aria-label="리듬 단계 고르기">
-            {RHYTHM_STAGES.map((st) => {
+            {RHYTHM_STAGES.slice(stagePage * 10, stagePage * 10 + 10).map((st) => {
               const cleared = stageClears[st.stage];
               return (
                 <button
